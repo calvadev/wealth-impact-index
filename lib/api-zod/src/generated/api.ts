@@ -47,7 +47,10 @@ export const GetImpactLeaderboardResponse = zod.object({
   "marketCapUsdBn": zod.number(),
   "dailyChangePct": zod.number(),
   "evidenceLabel": zod.string(),
-  "sourceUrl": zod.url()
+  "sourceUrl": zod.url(),
+  "portraitUrl": zod.url().nullable(),
+  "portraitSourceUrl": zod.url().nullable(),
+  "portraitAttribution": zod.string().nullable()
 })),
   "sectors": zod.array(zod.string()),
   "updatedAt": zod.coerce.date(),

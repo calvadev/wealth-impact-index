@@ -4,11 +4,13 @@ import {
   GetImpactLeaderboardResponse,
   GetImpactSummaryResponse,
 } from "@workspace/api-zod";
+import { additionalLeaders } from "../lib/impact-data";
+import { getImpactPortraits } from "../lib/impact-portraits";
 
 const router: IRouter = Router();
 
 const DATA_NOTE =
-  "Market prices are quote-derived estimates refreshed about every 60 seconds; exchange delays may apply. Market capitalization uses an approximate shares-outstanding figure. Market value created is current capitalization minus an illustrative company-specific historical baseline; baseline periods vary. Payroll, tax, workforce, and ecosystem figures are illustrative annual estimates for this prototype, not audited data. The score is log-scaled within this cohort: 35% market value created, 25% payroll, 20% taxes, and 20% ecosystem investment. Company-level outcomes are attributed to one leader for comparison and should not be read as proof of individual causation.";
+  "Market capitalization, price, and daily movement are refreshed from CNBC about every 60 seconds; exchange delays may apply. Market value created is current capitalization minus an illustrative company-specific historical baseline; baseline periods vary. Payroll, tax, workforce, and ecosystem figures are illustrative annual estimates for this prototype, not audited data. The score is log-scaled within this cohort: 35% market value created, 25% payroll, 20% taxes, and 20% ecosystem investment. Company-level outcomes are attributed to one leader for comparison and should not be read as proof of individual causation. Portraits are credited to their Wikimedia Commons file pages; creators and licenses are linked in each profile.";
 
 type LeaderInput = {
   id: string;
@@ -18,19 +20,23 @@ type LeaderInput = {
   ticker: string;
   sector: string;
   country: string;
-  sharesOutstandingBn: number;
+  sharesOutstandingBn?: number;
   baselineMarketCapUsdBn: number;
   annualPayrollUsdBn: number;
   annualTaxesUsdBn: number;
     companyEmployees: number;
   ecosystemInvestmentUsdBn: number;
   sourceUrl: string;
+  wikipediaTitle?: string;
 };
 
 type Quote = {
   price: number;
   previousClose: number;
   quoteTime: number;
+  marketCapUsdBn: number;
+  dailyChangePct: number;
+  realTime: boolean;
 };
 
 type QuoteSnapshot = {
@@ -38,16 +44,20 @@ type QuoteSnapshot = {
   fetchedAt: string;
 };
 
-type YahooChartResponse = {
-  chart?: {
-    result?: Array<{
-      meta?: {
-        regularMarketPrice?: number;
-        chartPreviousClose?: number;
-        previousClose?: number;
-        regularMarketTime?: number;
-      };
-    }>;
+type CnbcQuote = {
+  symbol?: string;
+  code?: number;
+  last?: string;
+  previous_day_closing?: string;
+  last_time?: string;
+  mktcapView?: string;
+  change_pct?: string;
+  realTime?: string;
+};
+
+type CnbcResponse = {
+  FormattedQuoteResult?: {
+    FormattedQuote?: CnbcQuote[];
   };
 };
 
@@ -212,45 +222,77 @@ const leaders: LeaderInput[] = [
     ecosystemInvestmentUsdBn: 5,
     sourceUrl: "https://investors.airbnb.com/financials/default.aspx",
   },
+  ...additionalLeaders,
 ];
 
 let cachedSnapshot: QuoteSnapshot | undefined;
 let inFlightSnapshot: Promise<QuoteSnapshot> | undefined;
 const CACHE_TTL_MS = 60_000;
 
-async function fetchQuote(ticker: string): Promise<Quote> {
+function parseMarketCap(value: string | undefined): number | null {
+  if (!value) return null;
+  const match = value.replaceAll(",", "").match(/^\$?\s*([\d.]+)\s*([TBMK])?$/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  const unit = match[2]?.toUpperCase();
+  if (!Number.isFinite(amount)) return null;
+  if (unit === "T") return amount * 1000;
+  if (unit === "B") return amount;
+  if (unit === "M") return amount / 1000;
+  if (unit === "K") return amount / 1_000_000;
+  return amount / 1_000_000_000;
+}
+
+async function fetchQuotes(tickers: string[]): Promise<Map<string, Quote>> {
   const url = new URL(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}`,
+    "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol",
   );
-  url.searchParams.set("range", "1d");
-  url.searchParams.set("interval", "1m");
+  url.searchParams.set("symbols", tickers.join("|"));
+  url.searchParams.set("requestMethod", "quick");
+  url.searchParams.set("noform", "1");
+  url.searchParams.set("partnerId", "2");
+  url.searchParams.set("fund", "1");
+  url.searchParams.set("exthrs", "1");
 
   const response = await fetch(url, {
-    headers: { "User-Agent": "ImpactIndex/1.0 (public market quote display)" },
-    signal: AbortSignal.timeout(8_000),
+    headers: {
+      "Accept": "application/json",
+      "Origin": "https://www.cnbc.com",
+      "Referer": "https://www.cnbc.com/",
+      "User-Agent": "ImpactIndex/1.0 (public market quote display)",
+    },
+    signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) {
-    throw new Error(`Quote provider returned ${response.status} for ${ticker}`);
+    throw new Error(`Quote provider returned ${response.status}`);
   }
 
-  const payload = (await response.json()) as YahooChartResponse;
-  const meta = payload.chart?.result?.[0]?.meta;
-  const price = meta?.regularMarketPrice;
-  const previousClose = meta?.chartPreviousClose ?? meta?.previousClose;
-  if (
-    typeof price !== "number" ||
-    !Number.isFinite(price) ||
-    typeof previousClose !== "number" ||
-    !Number.isFinite(previousClose)
-  ) {
-    throw new Error(`Quote provider returned no usable price for ${ticker}`);
+  const payload = (await response.json()) as CnbcResponse;
+  const quotes = new Map<string, Quote>();
+  for (const result of payload.FormattedQuoteResult?.FormattedQuote ?? []) {
+    if (result.code !== 0 || !result.symbol) continue;
+    const price = Number.parseFloat(result.last ?? "");
+    const previousClose = Number.parseFloat(result.previous_day_closing ?? "");
+    const marketCapUsdBn = parseMarketCap(result.mktcapView);
+    if (
+      !Number.isFinite(price) ||
+      !Number.isFinite(previousClose) ||
+      marketCapUsdBn === null
+    ) {
+      continue;
+    }
+    const quoteTime = Date.parse(result.last_time ?? "");
+    const change = Number.parseFloat((result.change_pct ?? "").replace("%", ""));
+    quotes.set(result.symbol, {
+      price,
+      previousClose,
+      quoteTime: Number.isFinite(quoteTime) ? quoteTime : 0,
+      marketCapUsdBn,
+      dailyChangePct: Number.isFinite(change) ? change : 0,
+      realTime: result.realTime === "true",
+    });
   }
-
-  return {
-    price,
-    previousClose,
-    quoteTime: meta?.regularMarketTime ?? 0,
-  };
+  return quotes;
 }
 
 async function getQuoteSnapshot(): Promise<QuoteSnapshot> {
@@ -260,15 +302,8 @@ async function getQuoteSnapshot(): Promise<QuoteSnapshot> {
   if (inFlightSnapshot) return inFlightSnapshot;
 
   inFlightSnapshot = (async () => {
-    const results = await Promise.allSettled(
-      leaders.map(async ({ ticker }) => [ticker, await fetchQuote(ticker)] as const),
-    );
-    const quotes = new Map<string, Quote>();
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        quotes.set(result.value[0], result.value[1]);
-      }
-    }
+    const symbols = [...new Set(leaders.map(({ ticker }) => ticker))];
+    const quotes = await fetchQuotes(symbols);
     if (quotes.size === 0) {
       throw new Error("The live quote provider did not return any usable prices.");
     }
@@ -291,15 +326,31 @@ function scoreComponent(value: number, maximum: number): number {
 
 async function buildLeaderboard() {
   const snapshot = await getQuoteSnapshot();
+  let portraits = new Map<
+    string,
+    {
+      portraitUrl: string | null;
+      portraitSourceUrl: string | null;
+      portraitAttribution: string | null;
+    }
+  >();
+  try {
+    portraits = await getImpactPortraits(
+      leaders.map(({ name, wikipediaTitle }) => ({ name, wikipediaTitle })),
+    );
+  } catch {
+    // Keep rankings available if Wikimedia is temporarily unreachable.
+  }
   const available = leaders.flatMap((leader) => {
     const quote = snapshot.quotes.get(leader.ticker);
     if (!quote) return [];
-    const marketCapUsdBn = quote.price * leader.sharesOutstandingBn;
+    const marketCapUsdBn = quote.marketCapUsdBn;
     const marketValueCreatedUsdBn = Math.max(
       0,
       marketCapUsdBn - leader.baselineMarketCapUsdBn,
     );
-    return [{ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn }];
+    const portrait = portraits.get(leader.name);
+    return [{ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait }];
   });
   const maxMarketValue = Math.max(...available.map((row) => row.marketValueCreatedUsdBn));
   const maxPayroll = Math.max(...available.map((row) => row.leader.annualPayrollUsdBn));
@@ -309,7 +360,7 @@ async function buildLeaderboard() {
   );
 
   const ranked = available
-    .map(({ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn }) => ({
+    .map(({ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait }) => ({
       id: leader.id,
       name: leader.name,
       role: leader.role,
@@ -328,25 +379,26 @@ async function buildLeaderboard() {
       companyEmployees: leader.companyEmployees,
       ecosystemInvestmentUsdBn: leader.ecosystemInvestmentUsdBn,
       marketCapUsdBn,
-      dailyChangePct:
-        quote.previousClose === 0
-          ? 0
-          : ((quote.price - quote.previousClose) / quote.previousClose) * 100,
+      dailyChangePct: quote.dailyChangePct,
       evidenceLabel: "Illustrative estimate · verify source data",
       sourceUrl: leader.sourceUrl,
+      portraitUrl: portrait?.portraitUrl ?? null,
+      portraitSourceUrl: portrait?.portraitSourceUrl ?? null,
+      portraitAttribution: portrait?.portraitAttribution ?? null,
       quoteTime: quote.quoteTime,
     }))
     .sort((a, b) => b.impactScore - a.impactScore);
 
   const mostRecentQuoteTime = Math.max(...ranked.map((leader) => leader.quoteTime));
   const quoteAgeMs = mostRecentQuoteTime
-    ? Date.now() - mostRecentQuoteTime * 1000
+    ? Date.now() - mostRecentQuoteTime
     : Number.POSITIVE_INFINITY;
+  const liveQuotes = [...snapshot.quotes.values()].filter((quote) => quote.realTime).length;
   const marketStatus =
-    quoteAgeMs < 5 * 60_000
-      ? "Recent market quote · exchange delays may apply"
+    liveQuotes > 0 && quoteAgeMs < 5 * 60_000
+      ? `Recent market quotes · ${liveQuotes} marked real-time; exchange delays may apply`
       : mostRecentQuoteTime
-        ? `Last provider quote ${new Date(mostRecentQuoteTime * 1000).toLocaleString("en-US", { timeZone: "UTC", timeZoneName: "short" })}`
+        ? `Last provider quote ${new Date(mostRecentQuoteTime).toLocaleString("en-US", { timeZone: "UTC", timeZoneName: "short" })}`
         : "Quote time unavailable";
 
   return {
@@ -355,6 +407,7 @@ async function buildLeaderboard() {
     marketStatus,
     sectors: [...new Set(leaders.map((leader) => leader.sector))].sort(),
     availableQuotes: snapshot.quotes.size,
+    availablePortraits: portraits.size,
   };
 }
 
@@ -393,7 +446,7 @@ router.get("/impact/leaderboard", async (req, res): Promise<void> => {
         updatedAt: data.updatedAt,
         marketStatus: data.marketStatus,
         dataNote:
-          `${DATA_NOTE} ${data.availableQuotes} of ${leaders.length} tracked companies returned usable quotes.`,
+          `${DATA_NOTE} ${data.availableQuotes} of ${leaders.length} companies returned usable quotes; portraits are available for ${data.availablePortraits} of ${leaders.length} profiles.`,
       }),
     );
   } catch (error) {

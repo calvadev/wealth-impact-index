@@ -25,4 +25,10 @@ export interface ImpactLeader {
   dailyChangePct: number;
   evidenceLabel: string;
   sourceUrl: string;
+  /** @nullable */
+  portraitUrl: string | null;
+  /** @nullable */
+  portraitSourceUrl: string | null;
+  /** @nullable */
+  portraitAttribution: string | null;
 }

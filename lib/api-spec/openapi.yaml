@@ -98,6 +98,9 @@ components:
         - dailyChangePct
         - evidenceLabel
         - sourceUrl
+        - portraitUrl
+        - portraitSourceUrl
+        - portraitAttribution
       properties:
         id: { type: string }
         rank: { type: integer }
@@ -117,6 +120,9 @@ components:
         dailyChangePct: { type: number }
         evidenceLabel: { type: string }
         sourceUrl: { type: string, format: uri }
+        portraitUrl: { type: ["string", "null"], format: uri }
+        portraitSourceUrl: { type: ["string", "null"], format: uri }
+        portraitAttribution: { type: ["string", "null"] }
     ImpactLeaderboard:
       type: object
       required: [leaders, sectors, updatedAt, marketStatus, dataNote]

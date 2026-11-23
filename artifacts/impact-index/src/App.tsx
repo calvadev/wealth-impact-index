@@ -160,10 +160,15 @@ function Home() {
                   <article key={leader.id} className="leader-row grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4 sm:grid-cols-[45px_minmax(0,1fr)_100px_130px] sm:px-5 lg:grid-cols-[54px_minmax(230px,1.6fr)_100px_minmax(120px,1fr)_110px_110px_115px]">
                     <div className="font-data text-[12px] text-muted-foreground" data-testid={`text-rank-${leader.id}`}>{String(leader.rank).padStart(2, '0')}</div>
                     <button onClick={() => setSelectedLeader(leader)} className="min-w-0 text-left" data-testid={`button-open-leader-${leader.id}`}>
-                      <span className="block truncate text-[14px] font-semibold tracking-[-.01em] text-foreground">{leader.name}</span>
-                      <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground">
-                        <span className="truncate">{leader.role}</span><span className="text-border">/</span><span className="truncate font-medium text-primary">{leader.company}</span>
-                        {leader.ticker && <span className="font-data text-[9px] uppercase tracking-wide">{leader.ticker}</span>}
+                      <span className="flex min-w-0 items-center gap-3">
+                        <LeaderAvatar name={leader.name} portraitUrl={leader.portraitUrl} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[14px] font-semibold tracking-[-.01em] text-foreground">{leader.name}</span>
+                          <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground">
+                            <span className="truncate">{leader.role}</span><span className="text-border">/</span><span className="truncate font-medium text-primary">{leader.company}</span>
+                            {leader.ticker && <span className="font-data text-[9px] uppercase tracking-wide">{leader.ticker}</span>}
+                          </span>
+                        </span>
                       </span>
                     </button>
                     <div className="justify-self-end text-right sm:justify-self-start sm:text-left"><span className="font-data text-[16px] font-medium text-primary">{leader.impactScore.toFixed(1)}</span><span className="ml-1 hidden font-data text-[9px] uppercase tracking-wide text-muted-foreground sm:inline">/ 100</span></div>
@@ -204,8 +209,14 @@ function Home() {
           <section role="dialog" aria-modal="true" aria-labelledby="leader-detail-title" className="relative max-h-[92dvh] w-full max-w-[720px] overflow-y-auto border border-border bg-background p-5 shadow-2xl sm:p-8">
             <button onClick={closeDetails} aria-label="Close leader details" className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center border border-border text-muted-foreground transition hover:bg-secondary hover:text-foreground" data-testid="button-close-details"><X size={17} /></button>
             <div className="font-data text-[10px] uppercase tracking-[.14em] text-accent">Impact profile / rank {String(selectedLeader.rank).padStart(2, '0')}</div>
-            <h2 id="leader-detail-title" className="font-display mt-3 max-w-[560px] pr-10 text-[39px] leading-[1] tracking-[-.04em] sm:text-[54px]">{selectedLeader.name}</h2>
-            <div className="mt-3 text-sm text-muted-foreground">{selectedLeader.role} <span className="mx-1.5 text-border">/</span> <span className="font-semibold text-primary">{selectedLeader.company}</span>{selectedLeader.ticker ? <span className="ml-2 font-data text-[11px] uppercase">{selectedLeader.ticker}</span> : null}</div>
+            <div className="mt-4 flex items-center gap-4 pr-10">
+              <LeaderAvatar name={selectedLeader.name} portraitUrl={selectedLeader.portraitUrl} large />
+              <div className="min-w-0">
+                <h2 id="leader-detail-title" className="font-display text-[34px] leading-[1] tracking-[-.04em] sm:text-[48px]">{selectedLeader.name}</h2>
+                <div className="mt-2 text-[12px] leading-5 text-muted-foreground sm:text-sm">{selectedLeader.role} <span className="mx-1.5 text-border">/</span> <span className="font-semibold text-primary">{selectedLeader.company}</span>{selectedLeader.ticker ? <span className="ml-2 font-data text-[11px] uppercase">{selectedLeader.ticker}</span> : null}</div>
+                {selectedLeader.portraitSourceUrl && <a href={selectedLeader.portraitSourceUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex max-w-full items-center gap-1 text-[10px] leading-4 text-muted-foreground underline underline-offset-2 hover:text-primary" data-testid={`link-portrait-${selectedLeader.id}`}>Photo: {selectedLeader.portraitAttribution || 'Wikimedia Commons'} <ExternalLink size={11} className="shrink-0" /></a>}
+              </div>
+            </div>
             <div className="mt-7 flex flex-wrap items-end justify-between gap-5 border-y border-foreground/15 py-5">
               <div><div className="font-data text-[10px] uppercase tracking-[.12em] text-muted-foreground">Impact score</div><div className="font-display mt-1 text-[54px] leading-none tracking-[-.04em] text-primary">{selectedLeader.impactScore.toFixed(1)}<span className="ml-2 text-base text-muted-foreground">/ 100</span></div></div>
               <div className="text-right"><div className="font-data text-[10px] uppercase tracking-[.12em] text-muted-foreground">Daily market change</div><div className={`mt-2 flex items-center justify-end gap-1 font-data text-[16px] ${selectedLeader.dailyChangePct >= 0 ? 'text-primary' : 'text-accent'}`}>{selectedLeader.dailyChangePct >= 0 ? <ArrowUpRight size={15} /> : <ArrowDown size={14} />}{Math.abs(selectedLeader.dailyChangePct).toFixed(2)}%</div></div>
@@ -229,6 +240,18 @@ function Home() {
       )}
       {leaderboardQuery.isFetching && !leaderboardQuery.isLoading && <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 border border-border bg-card px-3 py-2 text-[10px] text-muted-foreground shadow-sm" role="status"><LoaderCircle size={12} className="animate-spin" /> Updating index</div>}
     </div>
+  );
+}
+
+function LeaderAvatar({ name, portraitUrl, large = false }: { name: string; portraitUrl: string | null; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+  return (
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary font-data text-[10px] font-medium text-primary ${large ? 'h-16 w-16 text-sm sm:h-20 sm:w-20' : 'h-9 w-9 sm:h-10 sm:w-10'}`} aria-label={`${name} portrait`}>
+      {portraitUrl && !failed
+        ? <img src={portraitUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+        : <span aria-hidden="true">{initials}</span>}
+    </span>
   );
 }
 
