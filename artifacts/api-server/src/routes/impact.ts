@@ -10,7 +10,7 @@ import { getImpactPortraits } from "../lib/impact-portraits";
 const router: IRouter = Router();
 
 const DATA_NOTE =
-  "Market capitalization, price, and daily movement are refreshed from CNBC about every 60 seconds; exchange delays may apply. Market value created is current capitalization minus an illustrative company-specific historical baseline; baseline periods vary. Payroll, tax, workforce, and ecosystem figures are illustrative annual estimates for this prototype, not audited data. The score is log-scaled within this cohort: 35% market value created, 25% payroll, 20% taxes, and 20% ecosystem investment. Company-level outcomes are attributed to one leader for comparison and should not be read as proof of individual causation. Portraits are credited to their Wikimedia Commons file pages; creators and licenses are linked in each profile.";
+  "Market capitalization and daily movement are refreshed from CNBC about every 60 seconds; exchange delays may apply. Non-USD market caps are converted using the latest daily ECB reference rates from Frankfurter. Market value created is current capitalization minus an illustrative company-specific historical baseline; baseline periods vary. Payroll, tax, workforce, and ecosystem figures are illustrative annual estimates for this prototype, not audited data. The score is log-scaled within this cohort: 35% market value created, 25% payroll, 20% taxes, and 20% ecosystem investment. Company-level outcomes are attributed to one leader for comparison and should not be read as proof of individual causation. Portraits are linked to their Wikimedia Commons file pages, which list creators and licenses.";
 
 type LeaderInput = {
   id: string;
@@ -31,17 +31,17 @@ type LeaderInput = {
 };
 
 type Quote = {
-  price: number;
-  previousClose: number;
   quoteTime: number;
   marketCapUsdBn: number;
   dailyChangePct: number;
   realTime: boolean;
+  currencyCode: string;
 };
 
 type QuoteSnapshot = {
   quotes: Map<string, Quote>;
   fetchedAt: string;
+  fxAsOf: string;
 };
 
 type CnbcQuote = {
@@ -53,12 +53,24 @@ type CnbcQuote = {
   mktcapView?: string;
   change_pct?: string;
   realTime?: string;
+  currencyCode?: string;
 };
 
 type CnbcResponse = {
   FormattedQuoteResult?: {
     FormattedQuote?: CnbcQuote[];
   };
+};
+
+type FxResponse = {
+  date: string;
+  rates: Record<string, number>;
+};
+
+type FxSnapshot = {
+  date: string;
+  fetchedAt: number;
+  rates: Map<string, number>;
 };
 
 const leaders: LeaderInput[] = [
@@ -228,6 +240,8 @@ const leaders: LeaderInput[] = [
 let cachedSnapshot: QuoteSnapshot | undefined;
 let inFlightSnapshot: Promise<QuoteSnapshot> | undefined;
 const CACHE_TTL_MS = 60_000;
+let cachedFxSnapshot: FxSnapshot | undefined;
+const FX_CACHE_TTL_MS = 24 * 60 * 60_000;
 
 function parseMarketCap(value: string | undefined): number | null {
   if (!value) return null;
@@ -271,28 +285,60 @@ async function fetchQuotes(tickers: string[]): Promise<Map<string, Quote>> {
   const quotes = new Map<string, Quote>();
   for (const result of payload.FormattedQuoteResult?.FormattedQuote ?? []) {
     if (result.code !== 0 || !result.symbol) continue;
-    const price = Number.parseFloat(result.last ?? "");
-    const previousClose = Number.parseFloat(result.previous_day_closing ?? "");
     const marketCapUsdBn = parseMarketCap(result.mktcapView);
-    if (
-      !Number.isFinite(price) ||
-      !Number.isFinite(previousClose) ||
-      marketCapUsdBn === null
-    ) {
-      continue;
-    }
+    if (marketCapUsdBn === null) continue;
     const quoteTime = Date.parse(result.last_time ?? "");
     const change = Number.parseFloat((result.change_pct ?? "").replace("%", ""));
     quotes.set(result.symbol, {
-      price,
-      previousClose,
       quoteTime: Number.isFinite(quoteTime) ? quoteTime : 0,
       marketCapUsdBn,
       dailyChangePct: Number.isFinite(change) ? change : 0,
       realTime: result.realTime === "true",
+      currencyCode: result.currencyCode ?? "USD",
     });
   }
   return quotes;
+}
+
+async function getFxSnapshot(currencies: string[]): Promise<FxSnapshot> {
+  if (
+    cachedFxSnapshot &&
+    Date.now() - cachedFxSnapshot.fetchedAt < FX_CACHE_TTL_MS &&
+    currencies.every((currency) => currency === "USD" || cachedFxSnapshot?.rates.has(currency))
+  ) {
+    return cachedFxSnapshot;
+  }
+
+  const foreignCurrencies = [...new Set(currencies.filter((currency) => currency !== "USD"))];
+  if (foreignCurrencies.length === 0) {
+    return { date: new Date().toISOString().slice(0, 10), fetchedAt: Date.now(), rates: new Map() };
+  }
+
+  try {
+    const url = new URL("https://api.frankfurter.dev/v1/latest");
+    url.searchParams.set("base", "USD");
+    url.searchParams.set("symbols", foreignCurrencies.join(","));
+    const response = await fetch(url, {
+      headers: { "User-Agent": "ImpactIndex/1.0 (daily FX normalization)" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`FX provider returned ${response.status}`);
+    const payload = (await response.json()) as FxResponse;
+    const rates = new Map(Object.entries(payload.rates));
+    if (!foreignCurrencies.every((currency) => Number(rates.get(currency)) > 0)) {
+      throw new Error("FX provider omitted a required currency.");
+    }
+    cachedFxSnapshot = { date: payload.date, fetchedAt: Date.now(), rates };
+    return cachedFxSnapshot;
+  } catch (error) {
+    if (
+      cachedFxSnapshot &&
+      foreignCurrencies.every((currency) => cachedFxSnapshot?.rates.has(currency))
+    ) {
+      return cachedFxSnapshot;
+    }
+    throw error;
+  }
 }
 
 async function getQuoteSnapshot(): Promise<QuoteSnapshot> {
@@ -304,10 +350,22 @@ async function getQuoteSnapshot(): Promise<QuoteSnapshot> {
   inFlightSnapshot = (async () => {
     const symbols = [...new Set(leaders.map(({ ticker }) => ticker))];
     const quotes = await fetchQuotes(symbols);
+    const fx = await getFxSnapshot(
+      [...quotes.values()].map((quote) => quote.currencyCode),
+    );
+    for (const [ticker, quote] of quotes) {
+      if (quote.currencyCode === "USD") continue;
+      const localUnitsPerUsd = fx.rates.get(quote.currencyCode);
+      if (!localUnitsPerUsd) {
+        quotes.delete(ticker);
+        continue;
+      }
+      quote.marketCapUsdBn /= localUnitsPerUsd;
+    }
     if (quotes.size === 0) {
       throw new Error("The live quote provider did not return any usable prices.");
     }
-    const snapshot = { quotes, fetchedAt: new Date().toISOString() };
+    const snapshot = { quotes, fetchedAt: new Date().toISOString(), fxAsOf: fx.date };
     cachedSnapshot = snapshot;
     return snapshot;
   })();
