@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './annualFilingEvidence';
 export * from './getImpactLeaderboardParams';
 export * from './getImpactLeaderboardSort';
 export * from './healthStatus';

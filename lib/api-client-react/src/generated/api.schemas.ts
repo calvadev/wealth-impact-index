@@ -9,6 +9,17 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface AnnualFilingEvidence {
+  reportedAmount: number;
+  reportedUnit: string;
+  reportedCurrencyCode: string;
+  valueUsdBn: number;
+  fiscalYear: string;
+  fiscalYearEnd: string;
+  sourceLineItem: string;
+  sourceUrl: string;
+}
+
 export type ImpactScoreMovementStatus = typeof ImpactScoreMovementStatus[keyof typeof ImpactScoreMovementStatus];
 
 
@@ -52,6 +63,8 @@ export interface ImpactLeader {
   annualPayrollUsdBn: number | null;
   /** @nullable */
   annualTaxesUsdBn: number | null;
+  annualPayrollEvidence: AnnualFilingEvidence | null;
+  annualTaxesEvidence: AnnualFilingEvidence | null;
   /** @nullable */
   ecosystemInvestmentUsdBn: number | null;
   /** @nullable */

@@ -8,6 +8,7 @@ import {
 } from "@workspace/api-zod";
 import {
   additionalLeaders,
+  annualFilingMetricsByTicker,
   employeeCountsByTicker,
   type LeaderInput,
 } from "../lib/impact-data";
@@ -16,7 +17,7 @@ import { getImpactPortraits } from "../lib/impact-portraits";
 const router: IRouter = Router();
 
 const DATA_NOTE =
-  "Market capitalization and provider daily percentage change are refreshed from CNBC about every 60 seconds; exchange delays may apply. Quote timestamps are shown in UTC. Market caps display in USD billions. A non-USD provider market cap is converted by dividing its local-currency amount by the Frankfurter daily reference rate (local-currency units per USD); each converted profile shows the rate date, rate, and direct dated-rate URL. Historical market-cap score and rank comparisons are collected prospectively from the start of snapshot collection; periods without enough complete history are identified rather than estimated. Dated employee counts in people are shown only when a company filing provides a count and reporting date; each available profile links directly to that filing, and approximate counts are labeled. Other employee counts remain unavailable, and no cohort total is calculated because coverage is incomplete and reporting dates differ. Market value created, payroll, taxes, ecosystem investment, philanthropy, customer productivity, and downstream-business value remain unavailable because no dated comparable evidence is included. No unavailable figure is estimated or treated as zero.";
+  "Market capitalization and provider daily percentage change are refreshed from CNBC about every 60 seconds; exchange delays may apply. Quote timestamps are shown in UTC. Market caps display in USD billions. A non-USD provider market cap is converted by dividing its local-currency amount by the Frankfurter daily reference rate (local-currency units per USD); each converted profile shows the rate date, rate, and direct dated-rate URL. Historical market-cap score and rank comparisons are collected prospectively from the start of snapshot collection; periods without enough complete history are identified rather than estimated. Dated employee counts in people are shown only when a company filing provides a count and reporting date; each available profile links directly to that filing, and approximate counts are labeled. Filing-reported compensation expense and income tax expense are shown only where a direct filing value is available, with fiscal year, source line item, original reported unit, and filing link. Reported USD millions are converted to USD billions by dividing by 1,000; these figures are not otherwise currency-converted. Payroll and tax cohort totals remain unavailable because coverage, fiscal years, and filing definitions are not consistently comparable. Other employee counts, market value created, ecosystem investment, philanthropy, customer productivity, and downstream-business value remain unavailable where dated comparable evidence is absent. No unavailable figure is estimated or treated as zero.";
 
 const HISTORY_PERIODS = [
   { key: "oneDay", days: 1 },
@@ -495,45 +496,50 @@ async function buildLeaderboard() {
   });
 
   const ranked = available
-    .map(({ leader, quote, portrait }) => ({
-      id: leader.id,
-      name: leader.name,
-      role: leader.role,
-      company: leader.company,
-      ticker: leader.ticker,
-      sector: leader.sector,
-      country: leader.country,
-      marketValueCreatedUsdBn: null,
-      annualPayrollUsdBn: null,
-      annualTaxesUsdBn: null,
-      companyEmployees: employeeCountsByTicker[leader.ticker]?.count ?? null,
-      companyEmployeesAsOf: employeeCountsByTicker[leader.ticker]?.asOf ?? null,
-      companyEmployeesSourceUrl:
-        employeeCountsByTicker[leader.ticker]?.sourceUrl ?? null,
-      companyEmployeesApproximate:
-        employeeCountsByTicker[leader.ticker]?.approximate ?? false,
-      ecosystemInvestmentUsdBn: null,
-      annualPhilanthropyUsdBn: null,
-      annualProductivityValueUsdBn: null,
-      downstreamBusinessValueUsdBn: null,
-      marketCapUsdBn: quote.marketCapUsdBn,
-      dailyChangePct: quote.dailyChangePct,
-      evidenceLabel:
-        "CNBC live market quote; no dated comparable source is included for the other impact measures.",
-      sourceUrl: leader.sourceUrl,
-      quoteAsOf: quote.quoteTime ? new Date(quote.quoteTime).toISOString() : null,
-      quoteCurrencyCode: quote.currencyCode,
-      fxAsOf: quote.currencyCode === "USD" ? null : snapshot.fxAsOf,
-      fxRateLocalPerUsd: quote.fxRateLocalPerUsd,
-      fxSourceUrl:
-        quote.currencyCode === "USD"
-          ? null
-          : `https://api.frankfurter.dev/v1/${snapshot.fxAsOf}?base=USD&symbols=${encodeURIComponent(quote.currencyCode)}`,
-      portraitUrl: portrait?.portraitUrl ?? null,
-      portraitSourceUrl: portrait?.portraitSourceUrl ?? null,
-      portraitAttribution: portrait?.portraitAttribution ?? null,
-      quoteTime: quote.quoteTime,
-    }))
+    .map(({ leader, quote, portrait }) => {
+      const filingMetrics = annualFilingMetricsByTicker[leader.ticker];
+      return {
+        id: leader.id,
+        name: leader.name,
+        role: leader.role,
+        company: leader.company,
+        ticker: leader.ticker,
+        sector: leader.sector,
+        country: leader.country,
+        marketValueCreatedUsdBn: null,
+        annualPayrollUsdBn: filingMetrics?.payroll?.valueUsdBn ?? null,
+        annualPayrollEvidence: filingMetrics?.payroll ?? null,
+        annualTaxesUsdBn: filingMetrics?.taxes?.valueUsdBn ?? null,
+        annualTaxesEvidence: filingMetrics?.taxes ?? null,
+        companyEmployees: employeeCountsByTicker[leader.ticker]?.count ?? null,
+        companyEmployeesAsOf: employeeCountsByTicker[leader.ticker]?.asOf ?? null,
+        companyEmployeesSourceUrl:
+          employeeCountsByTicker[leader.ticker]?.sourceUrl ?? null,
+        companyEmployeesApproximate:
+          employeeCountsByTicker[leader.ticker]?.approximate ?? false,
+        ecosystemInvestmentUsdBn: null,
+        annualPhilanthropyUsdBn: null,
+        annualProductivityValueUsdBn: null,
+        downstreamBusinessValueUsdBn: null,
+        marketCapUsdBn: quote.marketCapUsdBn,
+        dailyChangePct: quote.dailyChangePct,
+        evidenceLabel:
+          "CNBC live market quote. Filing-based compensation and tax figures, when available, are shown with their fiscal year and direct filing citation.",
+        sourceUrl: leader.sourceUrl,
+        quoteAsOf: quote.quoteTime ? new Date(quote.quoteTime).toISOString() : null,
+        quoteCurrencyCode: quote.currencyCode,
+        fxAsOf: quote.currencyCode === "USD" ? null : snapshot.fxAsOf,
+        fxRateLocalPerUsd: quote.fxRateLocalPerUsd,
+        fxSourceUrl:
+          quote.currencyCode === "USD"
+            ? null
+            : `https://api.frankfurter.dev/v1/${snapshot.fxAsOf}?base=USD&symbols=${encodeURIComponent(quote.currencyCode)}`,
+        portraitUrl: portrait?.portraitUrl ?? null,
+        portraitSourceUrl: portrait?.portraitSourceUrl ?? null,
+        portraitAttribution: portrait?.portraitAttribution ?? null,
+        quoteTime: quote.quoteTime,
+      };
+    })
     .sort((a, b) => b.marketCapUsdBn - a.marketCapUsdBn);
 
   const quoteRows: RankedQuote[] = ranked.map(

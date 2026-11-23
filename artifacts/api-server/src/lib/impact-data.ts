@@ -17,6 +17,86 @@ export type EmployeeCountEvidence = {
   approximate: boolean;
 };
 
+export type AnnualFilingEvidence = {
+  reportedAmount: number;
+  reportedUnit: string;
+  reportedCurrencyCode: string;
+  valueUsdBn: number;
+  fiscalYear: string;
+  fiscalYearEnd: string;
+  sourceLineItem: string;
+  sourceUrl: string;
+};
+
+export type AnnualFilingMetrics = {
+  payroll: AnnualFilingEvidence | null;
+  taxes: AnnualFilingEvidence | null;
+};
+
+const jpm2025FilingUrl =
+  "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm";
+const goldman2025FilingUrl =
+  "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm";
+
+function usdMillionsEvidence(
+  reportedAmount: number,
+  fiscalYear: string,
+  fiscalYearEnd: string,
+  sourceLineItem: string,
+  sourceUrl: string,
+): AnnualFilingEvidence {
+  return {
+    reportedAmount,
+    reportedUnit: "USD millions",
+    reportedCurrencyCode: "USD",
+    valueUsdBn: reportedAmount / 1_000,
+    fiscalYear,
+    fiscalYearEnd,
+    sourceLineItem,
+    sourceUrl,
+  };
+}
+
+// Values are reported in USD millions and converted to USD billions by dividing
+// by 1,000. Payroll entries preserve the company's actual compensation line
+// label; they are filing-reported compensation measures, not standardized wages.
+export const annualFilingMetricsByTicker: Partial<
+  Record<string, AnnualFilingMetrics>
+> = {
+  JPM: {
+    payroll: usdMillionsEvidence(
+      54_487,
+      "FY2025",
+      "2025-12-31",
+      "Compensation expense",
+      jpm2025FilingUrl,
+    ),
+    taxes: usdMillionsEvidence(
+      15_547,
+      "FY2025",
+      "2025-12-31",
+      "Income tax expense",
+      jpm2025FilingUrl,
+    ),
+  },
+  GS: {
+    payroll: usdMillionsEvidence(
+      18_906,
+      "FY2025",
+      "2025-12-31",
+      "Compensation and benefits",
+      goldman2025FilingUrl,
+    ),
+    taxes: usdMillionsEvidence(
+      4_676,
+      "FY2025",
+      "2025-12-31",
+      "Provision for taxes",
+      goldman2025FilingUrl,
+    ),
+  },
+};
+
 // These are company-reported workforce counts from SEC filings. Counts remain
 // absent for companies without a reviewed, directly linked filing value.
 export const employeeCountsByTicker: Partial<

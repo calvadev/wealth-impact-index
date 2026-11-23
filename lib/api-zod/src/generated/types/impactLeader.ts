@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AnnualFilingEvidence } from './annualFilingEvidence';
 import type { ImpactLeaderHistory } from './impactLeaderHistory';
 
 export interface ImpactLeader {
@@ -22,6 +23,8 @@ export interface ImpactLeader {
   annualPayrollUsdBn: number | null;
   /** @nullable */
   annualTaxesUsdBn: number | null;
+  annualPayrollEvidence: AnnualFilingEvidence | null;
+  annualTaxesEvidence: AnnualFilingEvidence | null;
   /** @nullable */
   ecosystemInvestmentUsdBn: number | null;
   /** @nullable */

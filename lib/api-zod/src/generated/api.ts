@@ -41,6 +41,26 @@ export const GetImpactLeaderboardResponse = zod.object({
   "marketValueCreatedUsdBn": zod.number().nullable(),
   "annualPayrollUsdBn": zod.number().nullable(),
   "annualTaxesUsdBn": zod.number().nullable(),
+  "annualPayrollEvidence": zod.union([zod.object({
+  "reportedAmount": zod.number(),
+  "reportedUnit": zod.string(),
+  "reportedCurrencyCode": zod.string(),
+  "valueUsdBn": zod.number(),
+  "fiscalYear": zod.string(),
+  "fiscalYearEnd": zod.coerce.date(),
+  "sourceLineItem": zod.string(),
+  "sourceUrl": zod.url()
+}),zod.null()]),
+  "annualTaxesEvidence": zod.union([zod.object({
+  "reportedAmount": zod.number(),
+  "reportedUnit": zod.string(),
+  "reportedCurrencyCode": zod.string(),
+  "valueUsdBn": zod.number(),
+  "fiscalYear": zod.string(),
+  "fiscalYearEnd": zod.coerce.date(),
+  "sourceLineItem": zod.string(),
+  "sourceUrl": zod.url()
+}),zod.null()]),
   "ecosystemInvestmentUsdBn": zod.number().nullable(),
   "companyEmployees": zod.int().nullable(),
   "companyEmployeesAsOf": zod.coerce.date().nullable(),

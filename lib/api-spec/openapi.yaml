@@ -91,6 +91,8 @@ components:
         - marketValueCreatedUsdBn
         - annualPayrollUsdBn
         - annualTaxesUsdBn
+        - annualPayrollEvidence
+        - annualTaxesEvidence
         - ecosystemInvestmentUsdBn
         - companyEmployees
         - companyEmployeesAsOf
@@ -124,6 +126,14 @@ components:
         marketValueCreatedUsdBn: { type: ["number", "null"] }
         annualPayrollUsdBn: { type: ["number", "null"] }
         annualTaxesUsdBn: { type: ["number", "null"] }
+        annualPayrollEvidence:
+          oneOf:
+            - $ref: "#/components/schemas/AnnualFilingEvidence"
+            - type: "null"
+        annualTaxesEvidence:
+          oneOf:
+            - $ref: "#/components/schemas/AnnualFilingEvidence"
+            - type: "null"
         ecosystemInvestmentUsdBn: { type: ["number", "null"] }
         companyEmployees: { type: ["integer", "null"] }
         companyEmployeesAsOf: { type: ["string", "null"], format: date }
@@ -146,6 +156,26 @@ components:
         portraitAttribution: { type: ["string", "null"] }
         history:
           $ref: "#/components/schemas/ImpactLeaderHistory"
+    AnnualFilingEvidence:
+      type: object
+      required:
+        - reportedAmount
+        - reportedUnit
+        - reportedCurrencyCode
+        - valueUsdBn
+        - fiscalYear
+        - fiscalYearEnd
+        - sourceLineItem
+        - sourceUrl
+      properties:
+        reportedAmount: { type: number }
+        reportedUnit: { type: string }
+        reportedCurrencyCode: { type: string }
+        valueUsdBn: { type: number }
+        fiscalYear: { type: string }
+        fiscalYearEnd: { type: string, format: date }
+        sourceLineItem: { type: string }
+        sourceUrl: { type: string, format: uri }
     ImpactLeaderHistory:
       type: object
       required: [oneDay, sevenDays, thirtyDays]
