@@ -1,4 +1,6 @@
 import { Router, type IRouter } from "express";
+import { db, impactQuoteSnapshotsTable } from "@workspace/db";
+import { sql } from "drizzle-orm";
 import {
   GetImpactLeaderboardQueryParams,
   GetImpactLeaderboardResponse,
@@ -10,7 +12,52 @@ import { getImpactPortraits } from "../lib/impact-portraits";
 const router: IRouter = Router();
 
 const DATA_NOTE =
-  "Market capitalization and provider daily percentage change are refreshed from CNBC about every 60 seconds; exchange delays may apply. Quote timestamps are shown in UTC. Market caps display in USD billions. A non-USD provider market cap is converted by dividing its local-currency amount by the Frankfurter daily reference rate (local-currency units per USD); each converted profile shows the rate date, rate, and direct dated-rate URL. Payroll, taxes, employee headcount, ecosystem investment, philanthropy, customer productivity, and downstream-business value are unavailable because no dated comparable evidence is included. Historical market-cap baselines are also unavailable, so market value created is not calculated. No unavailable figure is estimated or treated as zero. If sourced, annual financial flows would be stated in USD billions for the company's reported fiscal year and workforce as people at the stated reporting date; no values or reporting periods are currently available.";
+  "Market capitalization and provider daily percentage change are refreshed from CNBC about every 60 seconds; exchange delays may apply. Quote timestamps are shown in UTC. Market caps display in USD billions. A non-USD provider market cap is converted by dividing its local-currency amount by the Frankfurter daily reference rate (local-currency units per USD); each converted profile shows the rate date, rate, and direct dated-rate URL. Historical market-cap score and rank comparisons are collected prospectively from the start of snapshot collection; periods without enough complete history are identified rather than estimated. Market value created remains unavailable because no dated comparable baseline is included. Payroll, taxes, employee headcount, ecosystem investment, philanthropy, customer productivity, and downstream-business value are unavailable because no dated comparable evidence is included. No unavailable figure is estimated or treated as zero. If sourced, annual financial flows would be stated in USD billions for the company's reported fiscal year and workforce as people at the stated reporting date; no values or reporting periods are currently available.";
+
+const HISTORY_PERIODS = [
+  { key: "oneDay", days: 1 },
+  { key: "sevenDays", days: 7 },
+  { key: "thirtyDays", days: 30 },
+] as const;
+
+type HistoryStatus =
+  | "available"
+  | "insufficient_history"
+  | "incomplete_history"
+  | "unavailable";
+type ScoreMovement = {
+  status: HistoryStatus;
+  baselineAt: string | null;
+  scoreChangeUsdBn: number | null;
+  scoreChangePct: number | null;
+  rankChange: number | null;
+};
+type LeaderHistory = Record<(typeof HISTORY_PERIODS)[number]["key"], ScoreMovement>;
+type RankedQuote = {
+  id: string;
+  ticker: string;
+  marketCapUsdBn: number;
+  dailyChangePct: number;
+  quoteAsOf: string | null;
+  quoteCurrencyCode: string;
+  fxRateLocalPerUsd: number | null;
+};
+
+const unavailableMovement = (): ScoreMovement => ({
+  status: "unavailable",
+  baselineAt: null,
+  scoreChangeUsdBn: null,
+  scoreChangePct: null,
+  rankChange: null,
+});
+
+function emptyLeaderHistory(): LeaderHistory {
+  return {
+    oneDay: unavailableMovement(),
+    sevenDays: unavailableMovement(),
+    thirtyDays: unavailableMovement(),
+  };
+}
 
 type Quote = {
   quoteTime: number;
@@ -306,6 +353,119 @@ async function getQuoteSnapshot(): Promise<QuoteSnapshot> {
   }
 }
 
+async function storeQuoteSnapshot(ranked: RankedQuote[], capturedAt: string): Promise<void> {
+  const capturedAtDate = new Date(capturedAt);
+  await db
+    .insert(impactQuoteSnapshotsTable)
+    .values(
+      ranked.map((leader, index) => ({
+        leaderId: leader.id,
+        ticker: leader.ticker,
+        capturedAt: capturedAtDate,
+        quoteAsOf: leader.quoteAsOf ? new Date(leader.quoteAsOf) : null,
+        marketCapUsdBn: leader.marketCapUsdBn,
+        dailyChangePct: leader.dailyChangePct,
+        rank: index + 1,
+        quoteCurrencyCode: leader.quoteCurrencyCode,
+        fxRateLocalPerUsd: leader.fxRateLocalPerUsd,
+      })),
+    )
+    .onConflictDoNothing();
+}
+
+type HistoryRow = {
+  leader_id: string;
+  interval_days: number;
+  baseline_at: Date | null;
+  baseline_score: number | null;
+  baseline_rank: number | null;
+  first_at: Date | null;
+};
+
+async function loadLeaderHistory(
+  ranked: RankedQuote[],
+  capturedAt: string,
+): Promise<Map<string, LeaderHistory>> {
+  const leaderIds = sql.join(
+    ranked.map(({ id }) => sql`${id}`),
+    sql`, `,
+  );
+  const result = await db.execute(sql<HistoryRow>`
+    WITH requested_leaders AS (
+      SELECT unnest(ARRAY[${leaderIds}]::text[]) AS leader_id
+    ),
+    periods(interval_days) AS (VALUES (1), (7), (30)),
+    first_snapshots AS (
+      SELECT leader_id, MIN(captured_at) AS first_at
+      FROM impact_quote_snapshots
+      WHERE leader_id IN (SELECT leader_id FROM requested_leaders)
+      GROUP BY leader_id
+    )
+    SELECT
+      requested_leaders.leader_id,
+      periods.interval_days,
+      baseline.captured_at AS baseline_at,
+      baseline.market_cap_usd_bn AS baseline_score,
+      baseline.rank AS baseline_rank,
+      first_snapshots.first_at
+    FROM requested_leaders
+    CROSS JOIN periods
+    LEFT JOIN first_snapshots
+      ON first_snapshots.leader_id = requested_leaders.leader_id
+    LEFT JOIN LATERAL (
+      SELECT captured_at, market_cap_usd_bn, rank
+      FROM impact_quote_snapshots
+      WHERE leader_id = requested_leaders.leader_id
+        AND captured_at <= ${new Date(capturedAt)}::timestamptz - (periods.interval_days * INTERVAL '1 day')
+        AND captured_at >= ${new Date(capturedAt)}::timestamptz - (periods.interval_days * INTERVAL '1 day') - INTERVAL '6 hours'
+      ORDER BY captured_at DESC
+      LIMIT 1
+    ) AS baseline ON TRUE
+  `);
+
+  const history = new Map<string, LeaderHistory>(
+    ranked.map(({ id }) => [id, emptyLeaderHistory()]),
+  );
+  const rows = result.rows as unknown as HistoryRow[];
+  for (const row of rows) {
+    const leaderHistory = history.get(row.leader_id);
+    const currentIndex = ranked.findIndex(({ id }) => id === row.leader_id);
+    const period = HISTORY_PERIODS.find(({ days }) => days === Number(row.interval_days));
+    if (!leaderHistory || currentIndex < 0 || !period) continue;
+
+    if (
+      row.baseline_at &&
+      row.baseline_score !== null &&
+      row.baseline_rank !== null
+    ) {
+      const scoreChangeUsdBn =
+        ranked[currentIndex].marketCapUsdBn - Number(row.baseline_score);
+      leaderHistory[period.key] = {
+        status: "available",
+        baselineAt: new Date(row.baseline_at).toISOString(),
+        scoreChangeUsdBn,
+        scoreChangePct:
+          Number(row.baseline_score) === 0
+            ? null
+            : (scoreChangeUsdBn / Number(row.baseline_score)) * 100,
+        rankChange: Number(row.baseline_rank) - (currentIndex + 1),
+      };
+      continue;
+    }
+
+    const targetAt =
+      Date.parse(capturedAt) - Number(row.interval_days) * 24 * 60 * 60_000;
+    leaderHistory[period.key] = {
+      ...unavailableMovement(),
+      status:
+        row.first_at && new Date(row.first_at).getTime() <= targetAt
+          ? "incomplete_history"
+          : "insufficient_history",
+    };
+  }
+  return history;
+}
+
 async function buildLeaderboard() {
   const snapshot = await getQuoteSnapshot();
   let portraits = new Map<
@@ -367,6 +527,36 @@ async function buildLeaderboard() {
     }))
     .sort((a, b) => b.marketCapUsdBn - a.marketCapUsdBn);
 
+  const quoteRows: RankedQuote[] = ranked.map(
+    ({
+      id,
+      ticker,
+      marketCapUsdBn,
+      dailyChangePct,
+      quoteAsOf,
+      quoteCurrencyCode,
+      fxRateLocalPerUsd,
+    }) => ({
+      id,
+      ticker,
+      marketCapUsdBn,
+      dailyChangePct,
+      quoteAsOf,
+      quoteCurrencyCode,
+      fxRateLocalPerUsd,
+    }),
+  );
+  let historyByLeader = new Map<string, LeaderHistory>();
+  let historyAvailable = true;
+  let historyError: unknown;
+  try {
+    await storeQuoteSnapshot(quoteRows, snapshot.fetchedAt);
+    historyByLeader = await loadLeaderHistory(quoteRows, snapshot.fetchedAt);
+  } catch (error) {
+    historyAvailable = false;
+    historyError = error;
+  }
+
   const mostRecentQuoteTime = Math.max(...ranked.map((leader) => leader.quoteTime));
   const quoteAgeMs = mostRecentQuoteTime
     ? Date.now() - mostRecentQuoteTime
@@ -380,12 +570,18 @@ async function buildLeaderboard() {
         : "Quote time unavailable";
 
   return {
-    ranked,
+    ranked: ranked.map((leader, index) => ({
+      ...leader,
+      rank: index + 1,
+      history: historyByLeader.get(leader.id) ?? emptyLeaderHistory(),
+    })),
     updatedAt: snapshot.fetchedAt,
     marketStatus,
     sectors: [...new Set(leaders.map((leader) => leader.sector))].sort(),
     availableQuotes: snapshot.quotes.size,
     availablePortraits: portraits.size,
+    historyAvailable,
+    historyError,
   };
 }
 
@@ -398,6 +594,17 @@ router.get("/impact/leaderboard", async (req, res): Promise<void> => {
 
   try {
     const data = await buildLeaderboard();
+    if (!data.historyAvailable) {
+      req.log.warn(
+        {
+          error:
+            data.historyError instanceof Error
+              ? data.historyError.message
+              : "Unknown history storage error",
+        },
+        "Historical quote snapshot storage or lookup is unavailable",
+      );
+    }
     const search = query.data.search?.trim().toLowerCase();
     const sector = query.data.sector;
     const rows = [...data.ranked];
@@ -412,7 +619,7 @@ router.get("/impact/leaderboard", async (req, res): Promise<void> => {
 
     res.json(
       GetImpactLeaderboardResponse.parse({
-        leaders: filtered.map((leader, index) => ({ ...leader, rank: index + 1 })),
+        leaders: filtered,
         sectors: data.sectors,
         updatedAt: data.updatedAt,
         marketStatus: data.marketStatus,
@@ -429,6 +636,17 @@ router.get("/impact/leaderboard", async (req, res): Promise<void> => {
 router.get("/impact/summary", async (req, res): Promise<void> => {
   try {
     const data = await buildLeaderboard();
+    if (!data.historyAvailable) {
+      req.log.warn(
+        {
+          error:
+            data.historyError instanceof Error
+              ? data.historyError.message
+              : "Unknown history storage error",
+        },
+        "Historical quote snapshot storage or lookup is unavailable",
+      );
+    }
     res.json(
       GetImpactSummaryResponse.parse({
         peopleTracked: data.ranked.length,

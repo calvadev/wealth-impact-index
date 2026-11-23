@@ -108,6 +108,7 @@ components:
         - portraitUrl
         - portraitSourceUrl
         - portraitAttribution
+        - history
       properties:
         id: { type: string }
         rank: { type: integer }
@@ -137,6 +138,29 @@ components:
         portraitUrl: { type: ["string", "null"], format: uri }
         portraitSourceUrl: { type: ["string", "null"], format: uri }
         portraitAttribution: { type: ["string", "null"] }
+        history:
+          $ref: "#/components/schemas/ImpactLeaderHistory"
+    ImpactLeaderHistory:
+      type: object
+      required: [oneDay, sevenDays, thirtyDays]
+      properties:
+        oneDay:
+          $ref: "#/components/schemas/ImpactScoreMovement"
+        sevenDays:
+          $ref: "#/components/schemas/ImpactScoreMovement"
+        thirtyDays:
+          $ref: "#/components/schemas/ImpactScoreMovement"
+    ImpactScoreMovement:
+      type: object
+      required: [status, baselineAt, scoreChangeUsdBn, scoreChangePct, rankChange]
+      properties:
+        status:
+          type: string
+          enum: [available, insufficient_history, incomplete_history, unavailable]
+        baselineAt: { type: ["string", "null"], format: date-time }
+        scoreChangeUsdBn: { type: ["number", "null"] }
+        scoreChangePct: { type: ["number", "null"] }
+        rankChange: { type: ["integer", "null"] }
     ImpactLeaderboard:
       type: object
       required: [leaders, sectors, updatedAt, marketStatus, dataNote]

@@ -57,7 +57,30 @@ export const GetImpactLeaderboardResponse = zod.object({
   "fxSourceUrl": zod.url().nullable(),
   "portraitUrl": zod.url().nullable(),
   "portraitSourceUrl": zod.url().nullable(),
-  "portraitAttribution": zod.string().nullable()
+  "portraitAttribution": zod.string().nullable(),
+  "history": zod.object({
+  "oneDay": zod.object({
+  "status": zod.enum(['available', 'insufficient_history', 'incomplete_history', 'unavailable']),
+  "baselineAt": zod.coerce.date().nullable(),
+  "scoreChangeUsdBn": zod.number().nullable(),
+  "scoreChangePct": zod.number().nullable(),
+  "rankChange": zod.int().nullable()
+}),
+  "sevenDays": zod.object({
+  "status": zod.enum(['available', 'insufficient_history', 'incomplete_history', 'unavailable']),
+  "baselineAt": zod.coerce.date().nullable(),
+  "scoreChangeUsdBn": zod.number().nullable(),
+  "scoreChangePct": zod.number().nullable(),
+  "rankChange": zod.int().nullable()
+}),
+  "thirtyDays": zod.object({
+  "status": zod.enum(['available', 'insufficient_history', 'incomplete_history', 'unavailable']),
+  "baselineAt": zod.coerce.date().nullable(),
+  "scoreChangeUsdBn": zod.number().nullable(),
+  "scoreChangePct": zod.number().nullable(),
+  "rankChange": zod.int().nullable()
+})
+})
 })),
   "sectors": zod.array(zod.string()),
   "updatedAt": zod.coerce.date(),

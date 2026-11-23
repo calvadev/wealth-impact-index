@@ -9,6 +9,34 @@ export interface HealthStatus {
   status: string;
 }
 
+export type ImpactScoreMovementStatus = typeof ImpactScoreMovementStatus[keyof typeof ImpactScoreMovementStatus];
+
+
+export const ImpactScoreMovementStatus = {
+  available: 'available',
+  insufficient_history: 'insufficient_history',
+  incomplete_history: 'incomplete_history',
+  unavailable: 'unavailable',
+} as const;
+
+export interface ImpactScoreMovement {
+  status: ImpactScoreMovementStatus;
+  /** @nullable */
+  baselineAt: string | null;
+  /** @nullable */
+  scoreChangeUsdBn: number | null;
+  /** @nullable */
+  scoreChangePct: number | null;
+  /** @nullable */
+  rankChange: number | null;
+}
+
+export interface ImpactLeaderHistory {
+  oneDay: ImpactScoreMovement;
+  sevenDays: ImpactScoreMovement;
+  thirtyDays: ImpactScoreMovement;
+}
+
 export interface ImpactLeader {
   id: string;
   rank: number;
@@ -53,6 +81,7 @@ export interface ImpactLeader {
   portraitSourceUrl: string | null;
   /** @nullable */
   portraitAttribution: string | null;
+  history: ImpactLeaderHistory;
 }
 
 export interface ImpactLeaderboard {

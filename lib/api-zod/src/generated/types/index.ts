@@ -11,4 +11,7 @@ export * from './getImpactLeaderboardSort';
 export * from './healthStatus';
 export * from './impactLeader';
 export * from './impactLeaderboard';
+export * from './impactLeaderHistory';
+export * from './impactScoreMovement';
+export * from './impactScoreMovementStatus';
 export * from './impactSummary';

@@ -229,6 +229,15 @@ function Home() {
               <DetailMetric label="Annual productivity value · USD billions" value={availableMoney(selectedLeader.annualProductivityValueUsdBn)} />
               <DetailMetric label="Downstream-business value · USD billions" value={availableMoney(selectedLeader.downstreamBusinessValueUsdBn)} />
             </div>
+            <section className="mt-7 border-t border-border pt-5" aria-label="Historical market-cap score movement" data-testid={`history-${selectedLeader.id}`}>
+              <div className="font-data text-[10px] uppercase tracking-[.12em] text-muted-foreground">Market-cap score movement</div>
+              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Change in company market capitalization (USD billions) and rank, compared with a saved snapshot near each period. History starts when collection begins; no earlier values are inferred.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <ScoreMovementMetric label="1 day" movement={selectedLeader.history.oneDay} timeLabel={timeLabel} />
+                <ScoreMovementMetric label="7 days" movement={selectedLeader.history.sevenDays} timeLabel={timeLabel} />
+                <ScoreMovementMetric label="30 days" movement={selectedLeader.history.thirtyDays} timeLabel={timeLabel} />
+              </div>
+            </section>
             <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 text-[11px] text-muted-foreground"><span><span className="font-semibold text-foreground">Sector</span> · {selectedLeader.sector}</span><span><span className="font-semibold text-foreground">Country</span> · {selectedLeader.country}</span></div>
             <div className="mt-6 flex flex-col gap-3 border-l-2 border-primary bg-secondary/55 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3"><Landmark size={17} className="mt-0.5 shrink-0 text-primary" /><div><div className="text-[10px] font-semibold uppercase tracking-[.11em]">Evidence &amp; source</div><div className="mt-1 text-[12px] leading-5 text-muted-foreground">{selectedLeader.evidenceLabel}</div><div className="mt-1 text-[11px] leading-5 text-muted-foreground">Quote: {timeLabel(selectedLeader.quoteAsOf ?? undefined)} · provider currency {selectedLeader.quoteCurrencyCode}{selectedLeader.fxAsOf && selectedLeader.fxRateLocalPerUsd !== null ? ` · FX: ${selectedLeader.fxRateLocalPerUsd} ${selectedLeader.quoteCurrencyCode} per USD, ${selectedLeader.fxAsOf.slice(0, 10)}` : ''}</div></div></div>
@@ -279,6 +288,49 @@ function DetailMetric({ label, value }: { label: string; value: string }) {
     <div className="font-data text-[9px] uppercase tracking-[.08em] text-muted-foreground">{label}</div>
     <div className="mt-1 font-data text-[14px]">{value}</div>
   </div>;
+}
+
+function ScoreMovementMetric({
+  label,
+  movement,
+  timeLabel,
+}: {
+  label: string;
+  movement: ImpactLeader['history']['oneDay'];
+  timeLabel: (value?: string) => string;
+}) {
+  return (
+    <div className="min-w-0 border border-border bg-card p-3" data-testid={`history-period-${label.replaceAll(' ', '-')}`}>
+      <div className="font-data text-[9px] uppercase tracking-[.1em] text-muted-foreground">{label}</div>
+      {movement.status === 'available' ? (
+        <>
+          <div className={`mt-2 font-data text-[13px] ${movement.scoreChangeUsdBn !== null && movement.scoreChangeUsdBn >= 0 ? 'text-primary' : 'text-accent'}`}>
+            {movement.scoreChangeUsdBn === null || movement.scoreChangePct === null
+              ? 'Unavailable'
+              : `${movement.scoreChangeUsdBn > 0 ? '+' : movement.scoreChangeUsdBn < 0 ? '-' : ''}$${Math.abs(movement.scoreChangeUsdBn).toFixed(1)}B (${movement.scoreChangePct > 0 ? '+' : movement.scoreChangePct < 0 ? '-' : ''}${Math.abs(movement.scoreChangePct).toFixed(2)}%)`}
+          </div>
+          <div className="mt-1 text-[10px] text-muted-foreground">
+            {movement.rankChange === null
+              ? 'Rank movement unavailable'
+              : movement.rankChange > 0
+                ? `Up ${movement.rankChange} ${movement.rankChange === 1 ? 'place' : 'places'}`
+                : movement.rankChange < 0
+                  ? `Down ${Math.abs(movement.rankChange)} ${Math.abs(movement.rankChange) === 1 ? 'place' : 'places'}`
+                  : 'Rank unchanged'}
+          </div>
+          <div className="mt-2 text-[9px] leading-4 text-muted-foreground">Baseline: {timeLabel(movement.baselineAt ?? undefined)}</div>
+        </>
+      ) : (
+        <div className="mt-2 text-[10px] leading-4 text-muted-foreground">
+          {movement.status === 'insufficient_history'
+            ? 'Not enough collected history yet.'
+            : movement.status === 'incomplete_history'
+              ? 'History is missing near the comparison date.'
+              : 'History could not be loaded.'}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Router() {

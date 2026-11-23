@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ImpactLeaderHistory } from './impactLeaderHistory';
 
 export interface ImpactLeader {
   id: string;
@@ -50,4 +51,5 @@ export interface ImpactLeader {
   portraitSourceUrl: string | null;
   /** @nullable */
   portraitAttribution: string | null;
+  history: ImpactLeaderHistory;
 }
