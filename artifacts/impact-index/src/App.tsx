@@ -82,7 +82,7 @@ function Home() {
           <Metric label="People tracked" value={summary ? compact(summary.peopleTracked) : '—'} note="Across included sectors" icon={<UsersRound size={15} />} loading={summaryQuery.isLoading} />
           <Metric label="Market capitalization" value={summary ? money(summary.totalMarketCapUsdBn) : '—'} note="Current quote values, USD billions" loading={summaryQuery.isLoading} />
           <Metric label="Annual payroll" value={summary ? availableMoney(summary.annualPayrollUsdBn) : '—'} note="No dated comparable total" loading={summaryQuery.isLoading} />
-          <Metric label="Company employees" value={summary ? availableCount(summary.companyEmployees) : '—'} note="No dated comparable total" loading={summaryQuery.isLoading} last />
+          <Metric label="Company employees" value={summary ? availableCount(summary.companyEmployees) : '—'} note="No complete total; see dated profiles" loading={summaryQuery.isLoading} last />
         </section>
         <section aria-label="Other economic measure coverage" className="grid grid-cols-2 border-b border-foreground/15 sm:grid-cols-4">
           <Metric label="Annual taxes" value={summary ? availableMoney(summary.annualTaxesUsdBn) : '—'} note="No dated comparable total" loading={summaryQuery.isLoading} />
@@ -188,7 +188,7 @@ function Home() {
             <div><div className="font-data text-[10px] uppercase tracking-[.16em] text-accent">How to read it / 02</div><h2 className="font-display mt-3 text-[38px] leading-[1.02] tracking-[-.04em] sm:text-[48px]">A score with its workings in view.</h2></div>
               <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
               <MethodItem number="01" title="Live market capitalization" body="Companies are ordered by current provider-reported market capitalization. Values display in USD billions, with a quote timestamp and direct CNBC quote link in each profile. This is not a measure of personal wealth or individual contribution." />
-                <MethodItem number="02" title="Unavailable measures" body="Payroll, taxes, headcount, ecosystem investment, philanthropy, productivity value, downstream business value, and historical baselines are unavailable. They are not estimated, treated as zero, or included in the ranking." />
+                <MethodItem number="02" title="Dated company evidence" body="Employee counts are shown in people only when a filing provides a dated figure, with a direct filing link in the profile. Approximate filing values are labeled. Other counts remain unavailable, and no cohort total is calculated because coverage is incomplete and reporting dates differ. Payroll, taxes, ecosystem investment, philanthropy, productivity value, downstream business value, and historical baselines remain unavailable." />
                 <MethodItem number="03" title="Currency conversion" body="For non-USD market caps, the local-currency amount is divided by the daily Frankfurter reference rate expressed as local currency per USD. Each profile shows the rate, its date, and a link to the dated rate response." />
                 <MethodItem number="04" title="Periods and attribution" body="Market capitalization is a point-in-time figure, not an annual flow. No reporting period or personal causal attribution is assigned to unavailable company measures." />
             </div>
@@ -223,7 +223,12 @@ function Home() {
               <DetailMetric label="Market value created" value={availableMoney(selectedLeader.marketValueCreatedUsdBn)} />
               <DetailMetric label="Annual payroll · USD billions" value={availableMoney(selectedLeader.annualPayrollUsdBn)} />
               <DetailMetric label="Annual taxes · USD billions" value={availableMoney(selectedLeader.annualTaxesUsdBn)} />
-              <DetailMetric label="Company employees · people" value={availableCount(selectedLeader.companyEmployees)} />
+              <EmployeeMetric
+                count={selectedLeader.companyEmployees}
+                approximate={selectedLeader.companyEmployeesApproximate}
+                asOf={selectedLeader.companyEmployeesAsOf}
+                sourceUrl={selectedLeader.companyEmployeesSourceUrl}
+              />
               <DetailMetric label="Ecosystem investment · USD billions" value={availableMoney(selectedLeader.ecosystemInvestmentUsdBn)} />
               <DetailMetric label="Annual philanthropy · USD billions" value={availableMoney(selectedLeader.annualPhilanthropyUsdBn)} />
               <DetailMetric label="Annual productivity value · USD billions" value={availableMoney(selectedLeader.annualProductivityValueUsdBn)} />
@@ -288,6 +293,50 @@ function DetailMetric({ label, value }: { label: string; value: string }) {
     <div className="font-data text-[9px] uppercase tracking-[.08em] text-muted-foreground">{label}</div>
     <div className="mt-1 font-data text-[14px]">{value}</div>
   </div>;
+}
+
+function EmployeeMetric({
+  count,
+  approximate,
+  asOf,
+  sourceUrl,
+}: {
+  count: number | null;
+  approximate: boolean;
+  asOf: string | null;
+  sourceUrl: string | null;
+}) {
+  const reportedDate = asOf
+    ? new Intl.DateTimeFormat('en-US', {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      }).format(new Date(asOf))
+    : null;
+
+  return (
+    <div className="border-b border-border py-3" data-testid="metric-company-employees">
+      <div className="font-data text-[9px] uppercase tracking-[.08em] text-muted-foreground">Company employees · people</div>
+      <div className="mt-1 font-data text-[14px]">
+        {count === null ? 'Unavailable' : `${approximate ? 'Approximately ' : ''}${count.toLocaleString('en-US')}`}
+      </div>
+      {reportedDate && (
+        <>
+          <div className="mt-1 text-[10px] text-muted-foreground">Reported as of {reportedDate}</div>
+          {sourceUrl && (
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-primary underline underline-offset-2"
+              data-testid="link-employee-filing"
+            >
+              View SEC filing <ExternalLink size={11} />
+            </a>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
 function ScoreMovementMetric({

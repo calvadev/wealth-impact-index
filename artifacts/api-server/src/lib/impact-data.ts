@@ -10,8 +10,69 @@ export type LeaderInput = {
   wikipediaTitle?: string;
 };
 
-// Only identity and cohort descriptors are stored here. Financial and workforce
-// impact inputs are intentionally omitted until they have dated evidence.
+export type EmployeeCountEvidence = {
+  count: number;
+  asOf: string;
+  sourceUrl: string;
+  approximate: boolean;
+};
+
+// These are company-reported workforce counts from SEC filings. Counts remain
+// absent for companies without a reviewed, directly linked filing value.
+export const employeeCountsByTicker: Partial<
+  Record<string, EmployeeCountEvidence>
+> = {
+  AMZN: {
+    count: 1_576_000,
+    asOf: "2025-12-31",
+    sourceUrl:
+      "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+    approximate: true,
+  },
+  NVDA: {
+    count: 42_000,
+    asOf: "2026-01-25",
+    sourceUrl:
+      "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+    approximate: true,
+  },
+  MSFT: {
+    count: 228_000,
+    asOf: "2025-06-30",
+    sourceUrl:
+      "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+    approximate: true,
+  },
+  META: {
+    count: 78_865,
+    asOf: "2025-12-31",
+    sourceUrl:
+      "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+    approximate: false,
+  },
+  UBER: {
+    count: 34_000,
+    asOf: "2025-12-31",
+    sourceUrl:
+      "https://www.sec.gov/Archives/edgar/data/1543151/000154315126000015/uber-20251231.htm",
+    approximate: true,
+  },
+  ORCL: {
+    count: 141_000,
+    asOf: "2026-05-31",
+    sourceUrl:
+      "https://www.sec.gov/Archives/edgar/data/1341439/000119312526277521/orcl-20260531.htm",
+    approximate: true,
+  },
+  ADBE: {
+    count: 31_360,
+    asOf: "2025-11-28",
+    sourceUrl:
+      "https://www.sec.gov/Archives/edgar/data/796343/000079634326000003/adbe-20251128.htm",
+    approximate: false,
+  },
+};
+
 const leaderRows = [
   "Larry Ellison|Co-founder & CTO|Oracle|ORCL|Enterprise technology|United States",
   "Warren Buffett|Chairman|Berkshire Hathaway|BRK.B|Finance & investment|United States",

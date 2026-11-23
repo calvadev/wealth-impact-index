@@ -93,6 +93,9 @@ components:
         - annualTaxesUsdBn
         - ecosystemInvestmentUsdBn
         - companyEmployees
+        - companyEmployeesAsOf
+        - companyEmployeesSourceUrl
+        - companyEmployeesApproximate
         - annualPhilanthropyUsdBn
         - annualProductivityValueUsdBn
         - downstreamBusinessValueUsdBn
@@ -123,6 +126,9 @@ components:
         annualTaxesUsdBn: { type: ["number", "null"] }
         ecosystemInvestmentUsdBn: { type: ["number", "null"] }
         companyEmployees: { type: ["integer", "null"] }
+        companyEmployeesAsOf: { type: ["string", "null"], format: date }
+        companyEmployeesSourceUrl: { type: ["string", "null"], format: uri }
+        companyEmployeesApproximate: { type: boolean }
         annualPhilanthropyUsdBn: { type: ["number", "null"] }
         annualProductivityValueUsdBn: { type: ["number", "null"] }
         downstreamBusinessValueUsdBn: { type: ["number", "null"] }

@@ -27,6 +27,11 @@ export interface ImpactLeader {
   /** @nullable */
   companyEmployees: number | null;
   /** @nullable */
+  companyEmployeesAsOf: Date | null;
+  /** @nullable */
+  companyEmployeesSourceUrl: string | null;
+  companyEmployeesApproximate: boolean;
+  /** @nullable */
   annualPhilanthropyUsdBn: number | null;
   /** @nullable */
   annualProductivityValueUsdBn: number | null;

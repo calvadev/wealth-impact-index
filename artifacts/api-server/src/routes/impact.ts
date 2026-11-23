@@ -6,13 +6,17 @@ import {
   GetImpactLeaderboardResponse,
   GetImpactSummaryResponse,
 } from "@workspace/api-zod";
-import { additionalLeaders, type LeaderInput } from "../lib/impact-data";
+import {
+  additionalLeaders,
+  employeeCountsByTicker,
+  type LeaderInput,
+} from "../lib/impact-data";
 import { getImpactPortraits } from "../lib/impact-portraits";
 
 const router: IRouter = Router();
 
 const DATA_NOTE =
-  "Market capitalization and provider daily percentage change are refreshed from CNBC about every 60 seconds; exchange delays may apply. Quote timestamps are shown in UTC. Market caps display in USD billions. A non-USD provider market cap is converted by dividing its local-currency amount by the Frankfurter daily reference rate (local-currency units per USD); each converted profile shows the rate date, rate, and direct dated-rate URL. Historical market-cap score and rank comparisons are collected prospectively from the start of snapshot collection; periods without enough complete history are identified rather than estimated. Market value created remains unavailable because no dated comparable baseline is included. Payroll, taxes, employee headcount, ecosystem investment, philanthropy, customer productivity, and downstream-business value are unavailable because no dated comparable evidence is included. No unavailable figure is estimated or treated as zero. If sourced, annual financial flows would be stated in USD billions for the company's reported fiscal year and workforce as people at the stated reporting date; no values or reporting periods are currently available.";
+  "Market capitalization and provider daily percentage change are refreshed from CNBC about every 60 seconds; exchange delays may apply. Quote timestamps are shown in UTC. Market caps display in USD billions. A non-USD provider market cap is converted by dividing its local-currency amount by the Frankfurter daily reference rate (local-currency units per USD); each converted profile shows the rate date, rate, and direct dated-rate URL. Historical market-cap score and rank comparisons are collected prospectively from the start of snapshot collection; periods without enough complete history are identified rather than estimated. Dated employee counts in people are shown only when a company filing provides a count and reporting date; each available profile links directly to that filing, and approximate counts are labeled. Other employee counts remain unavailable, and no cohort total is calculated because coverage is incomplete and reporting dates differ. Market value created, payroll, taxes, ecosystem investment, philanthropy, customer productivity, and downstream-business value remain unavailable because no dated comparable evidence is included. No unavailable figure is estimated or treated as zero.";
 
 const HISTORY_PERIODS = [
   { key: "oneDay", days: 1 },
@@ -502,7 +506,12 @@ async function buildLeaderboard() {
       marketValueCreatedUsdBn: null,
       annualPayrollUsdBn: null,
       annualTaxesUsdBn: null,
-      companyEmployees: null,
+      companyEmployees: employeeCountsByTicker[leader.ticker]?.count ?? null,
+      companyEmployeesAsOf: employeeCountsByTicker[leader.ticker]?.asOf ?? null,
+      companyEmployeesSourceUrl:
+        employeeCountsByTicker[leader.ticker]?.sourceUrl ?? null,
+      companyEmployeesApproximate:
+        employeeCountsByTicker[leader.ticker]?.approximate ?? false,
       ecosystemInvestmentUsdBn: null,
       annualPhilanthropyUsdBn: null,
       annualProductivityValueUsdBn: null,
