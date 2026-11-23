@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Impact Index"
+description = "A live leaderboard ranking influential individuals by the measurable economic value created through companies they built or led, including market capitalization, wages, taxes, and broader economic impact."
+version = "1.0.0"
+id = "artifacts/impact-index"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23189
+
+[services.development]
+run = "pnpm --filter @workspace/impact-index run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/impact-index", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/impact-index/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23189"
+BASE_PATH = "/"

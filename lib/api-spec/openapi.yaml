@@ -1,0 +1,163 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: impact
+    description: Wealth creation and economic contribution rankings
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /impact/leaderboard:
+    get:
+      operationId: getImpactLeaderboard
+      tags: [impact]
+      summary: Get the ranked wealth-creation leaderboard
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sector
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [score, market-value, workforce, taxes]
+            default: score
+      responses:
+        "200":
+          description: Ranked leaders and their sourced economic contribution estimates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImpactLeaderboard"
+  /impact/summary:
+    get:
+      operationId: getImpactSummary
+      tags: [impact]
+      summary: Get totals and data freshness for the leaderboard
+      responses:
+        "200":
+          description: Cohort totals and market-data freshness
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImpactSummary"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ImpactLeader:
+      type: object
+      required:
+        - id
+        - rank
+        - name
+        - role
+        - company
+        - ticker
+        - sector
+        - country
+        - impactScore
+        - marketValueCreatedUsdBn
+        - annualPayrollUsdBn
+        - annualTaxesUsdBn
+        - companyEmployees
+        - ecosystemInvestmentUsdBn
+        - marketCapUsdBn
+        - dailyChangePct
+        - evidenceLabel
+        - sourceUrl
+      properties:
+        id: { type: string }
+        rank: { type: integer }
+        name: { type: string }
+        role: { type: string }
+        company: { type: string }
+        ticker: { type: string }
+        sector: { type: string }
+        country: { type: string }
+        impactScore: { type: number }
+        marketValueCreatedUsdBn: { type: number }
+        annualPayrollUsdBn: { type: number }
+        annualTaxesUsdBn: { type: number }
+        companyEmployees: { type: integer }
+        ecosystemInvestmentUsdBn: { type: number }
+        marketCapUsdBn: { type: number }
+        dailyChangePct: { type: number }
+        evidenceLabel: { type: string }
+        sourceUrl: { type: string, format: uri }
+    ImpactLeaderboard:
+      type: object
+      required: [leaders, sectors, updatedAt, marketStatus, dataNote]
+      properties:
+        leaders:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImpactLeader"
+        sectors:
+          type: array
+          items:
+            type: string
+        updatedAt:
+          type: string
+          format: date-time
+        marketStatus:
+          type: string
+        dataNote:
+          type: string
+    ImpactSummary:
+      type: object
+      required:
+        - peopleTracked
+        - totalMarketValueCreatedUsdBn
+        - annualPayrollUsdBn
+        - annualTaxesUsdBn
+        - companyEmployees
+        - updatedAt
+        - marketStatus
+        - dataNote
+      properties:
+        peopleTracked: { type: integer }
+        totalMarketValueCreatedUsdBn: { type: number }
+        annualPayrollUsdBn: { type: number }
+        annualTaxesUsdBn: { type: number }
+        companyEmployees: { type: integer }
+        updatedAt:
+          type: string
+          format: date-time
+        marketStatus:
+          type: string
+        dataNote:
+          type: string
+
