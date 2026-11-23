@@ -4,31 +4,13 @@ import {
   GetImpactLeaderboardResponse,
   GetImpactSummaryResponse,
 } from "@workspace/api-zod";
-import { additionalLeaders } from "../lib/impact-data";
+import { additionalLeaders, type LeaderInput } from "../lib/impact-data";
 import { getImpactPortraits } from "../lib/impact-portraits";
 
 const router: IRouter = Router();
 
 const DATA_NOTE =
-  "Market capitalization and daily movement are refreshed from CNBC about every 60 seconds; exchange delays may apply. Non-USD market caps are converted using the latest daily ECB reference rates from Frankfurter. The score is log-scaled within this cohort: 25% market value created, 20% downstream business value, 15% annual productivity value, and 10% each for payroll, taxes, philanthropy, and ecosystem investment. Payroll, tax, workforce, ecosystem, and historical baseline figures are illustrative and not audited. New impact measures are modeled company-level proxies: philanthropy is 0.5% of estimated annual payroll, productivity value is 4–25% of payroll by sector, and downstream business value is 0.3–2.5× ecosystem investment by sector. They are not measured gifts, observed hours saved, or proof that specific businesses were caused by a product; philanthropy is not personal giving. Portraits link to Wikimedia Commons file pages with creator and license details.";
-
-type LeaderInput = {
-  id: string;
-  name: string;
-  role: string;
-  company: string;
-  ticker: string;
-  sector: string;
-  country: string;
-  sharesOutstandingBn?: number;
-  baselineMarketCapUsdBn: number;
-  annualPayrollUsdBn: number;
-  annualTaxesUsdBn: number;
-    companyEmployees: number;
-  ecosystemInvestmentUsdBn: number;
-  sourceUrl: string;
-  wikipediaTitle?: string;
-};
+  "Market capitalization and provider daily percentage change are refreshed from CNBC about every 60 seconds; exchange delays may apply. Quote timestamps are shown in UTC. Market caps display in USD billions. A non-USD provider market cap is converted by dividing its local-currency amount by the Frankfurter daily reference rate (local-currency units per USD); each converted profile shows the rate date, rate, and direct dated-rate URL. Payroll, taxes, employee headcount, ecosystem investment, philanthropy, customer productivity, and downstream-business value are unavailable because no dated comparable evidence is included. Historical market-cap baselines are also unavailable, so market value created is not calculated. No unavailable figure is estimated or treated as zero. If sourced, annual financial flows would be stated in USD billions for the company's reported fiscal year and workforce as people at the stated reporting date; no values or reporting periods are currently available.";
 
 type Quote = {
   quoteTime: number;
@@ -36,6 +18,7 @@ type Quote = {
   dailyChangePct: number;
   realTime: boolean;
   currencyCode: string;
+  fxRateLocalPerUsd: number | null;
 };
 
 type QuoteSnapshot = {
@@ -73,68 +56,6 @@ type FxSnapshot = {
   rates: Map<string, number>;
 };
 
-const SCORE_WEIGHTS = {
-  marketValue: 0.25,
-  downstreamBusiness: 0.2,
-  productivity: 0.15,
-  payroll: 0.1,
-  taxes: 0.1,
-  philanthropy: 0.1,
-  ecosystem: 0.1,
-};
-
-const PRODUCTIVITY_RATE_BY_SECTOR: Record<string, number> = {
-  "Enterprise technology": 0.25,
-  "Internet & AI": 0.25,
-  "Semiconductors": 0.18,
-  "Commerce & logistics": 0.18,
-  "Consumer technology": 0.15,
-  "Industrial technology": 0.15,
-  "Media & technology": 0.15,
-  "Finance & payments": 0.12,
-  "Healthcare & life sciences": 0.1,
-  "Finance & banking": 0.1,
-  "Finance & investment": 0.1,
-  "Mobility & delivery": 0.1,
-  "Automotive & energy": 0.08,
-  "Media & entertainment": 0.08,
-  "Media & communications": 0.08,
-  "Transport & logistics": 0.07,
-  "Travel & hospitality": 0.06,
-  "Retail & commerce": 0.06,
-  "Consumer goods": 0.05,
-  "Energy": 0.05,
-  "Energy & infrastructure": 0.08,
-  "Materials & mining": 0.04,
-  "Food & hospitality": 0.04,
-};
-
-const DOWNSTREAM_VALUE_MULTIPLIER_BY_SECTOR: Record<string, number> = {
-  "Commerce & logistics": 2.5,
-  "Enterprise technology": 2,
-  "Internet & AI": 1.5,
-  "Semiconductors": 1.2,
-  "Mobility & delivery": 1.2,
-  "Consumer technology": 1,
-  "Finance & payments": 1,
-  "Healthcare & life sciences": 1,
-  "Media & communications": 1,
-  "Media & technology": 1.2,
-  "Finance & banking": 0.8,
-  "Finance & investment": 0.8,
-  "Retail & commerce": 0.8,
-  "Media & entertainment": 0.8,
-  "Transport & logistics": 0.8,
-  "Industrial technology": 0.7,
-  "Automotive & energy": 0.6,
-  "Energy & infrastructure": 0.6,
-  "Energy": 0.5,
-  "Travel & hospitality": 0.5,
-  "Materials & mining": 0.4,
-  "Consumer goods": 0.4,
-  "Food & hospitality": 0.3,
-};
-
 const leaders: LeaderInput[] = [
   {
     id: "jeff-bezos",
@@ -144,13 +65,7 @@ const leaders: LeaderInput[] = [
     ticker: "AMZN",
     sector: "Commerce & logistics",
     country: "United States",
-    sharesOutstandingBn: 10.6,
-    baselineMarketCapUsdBn: 0.44,
-    annualPayrollUsdBn: 100,
-    annualTaxesUsdBn: 8,
-    companyEmployees: 1_525_000,
-    ecosystemInvestmentUsdBn: 45,
-    sourceUrl: "https://ir.aboutamazon.com/annual-reports-and-proxies/default.aspx",
+    sourceUrl: "https://www.cnbc.com/quotes/AMZN",
   },
   {
     id: "jensen-huang",
@@ -160,13 +75,7 @@ const leaders: LeaderInput[] = [
     ticker: "NVDA",
     sector: "Semiconductors",
     country: "United States",
-    sharesOutstandingBn: 24.4,
-    baselineMarketCapUsdBn: 1.2,
-    annualPayrollUsdBn: 8,
-    annualTaxesUsdBn: 5,
-    companyEmployees: 36_000,
-    ecosystemInvestmentUsdBn: 40,
-    sourceUrl: "https://investor.nvidia.com/financial-info/annual-reports-and-proxies/default.aspx",
+    sourceUrl: "https://www.cnbc.com/quotes/NVDA",
   },
   {
     id: "tim-cook",
@@ -176,13 +85,7 @@ const leaders: LeaderInput[] = [
     ticker: "AAPL",
     sector: "Consumer technology",
     country: "United States",
-    sharesOutstandingBn: 15,
-    baselineMarketCapUsdBn: 350,
-    annualPayrollUsdBn: 25,
-    annualTaxesUsdBn: 20,
-    companyEmployees: 164_000,
-    ecosystemInvestmentUsdBn: 50,
-    sourceUrl: "https://investor.apple.com/sec-filings/default.aspx",
+    sourceUrl: "https://www.cnbc.com/quotes/AAPL",
   },
   {
     id: "satya-nadella",
@@ -192,13 +95,7 @@ const leaders: LeaderInput[] = [
     ticker: "MSFT",
     sector: "Enterprise technology",
     country: "United States",
-    sharesOutstandingBn: 7.4,
-    baselineMarketCapUsdBn: 340,
-    annualPayrollUsdBn: 40,
-    annualTaxesUsdBn: 17,
-    companyEmployees: 228_000,
-    ecosystemInvestmentUsdBn: 80,
-    sourceUrl: "https://www.microsoft.com/en-us/Investor/sec-filings.aspx",
+    sourceUrl: "https://www.cnbc.com/quotes/MSFT",
   },
   {
     id: "larry-page",
@@ -208,13 +105,7 @@ const leaders: LeaderInput[] = [
     ticker: "GOOGL",
     sector: "Internet & AI",
     country: "United States",
-    sharesOutstandingBn: 12.1,
-    baselineMarketCapUsdBn: 23,
-    annualPayrollUsdBn: 33,
-    annualTaxesUsdBn: 20,
-    companyEmployees: 183_000,
-    ecosystemInvestmentUsdBn: 90,
-    sourceUrl: "https://abc.xyz/investor/",
+    sourceUrl: "https://www.cnbc.com/quotes/GOOGL",
   },
   {
     id: "mark-zuckerberg",
@@ -224,13 +115,7 @@ const leaders: LeaderInput[] = [
     ticker: "META",
     sector: "Internet & AI",
     country: "United States",
-    sharesOutstandingBn: 2.5,
-    baselineMarketCapUsdBn: 100,
-    annualPayrollUsdBn: 14,
-    annualTaxesUsdBn: 10,
-    companyEmployees: 75_000,
-    ecosystemInvestmentUsdBn: 45,
-    sourceUrl: "https://investor.fb.com/financials/default.aspx",
+    sourceUrl: "https://www.cnbc.com/quotes/META",
   },
   {
     id: "lisa-su",
@@ -240,13 +125,7 @@ const leaders: LeaderInput[] = [
     ticker: "AMD",
     sector: "Semiconductors",
     country: "United States",
-    sharesOutstandingBn: 1.62,
-    baselineMarketCapUsdBn: 2.5,
-    annualPayrollUsdBn: 7,
-    annualTaxesUsdBn: 1,
-    companyEmployees: 28_000,
-    ecosystemInvestmentUsdBn: 20,
-    sourceUrl: "https://ir.amd.com/financial-information/annual-reports-and-proxies",
+    sourceUrl: "https://www.cnbc.com/quotes/AMD",
   },
   {
     id: "elon-musk",
@@ -256,13 +135,7 @@ const leaders: LeaderInput[] = [
     ticker: "TSLA",
     sector: "Automotive & energy",
     country: "United States",
-    sharesOutstandingBn: 3.2,
-    baselineMarketCapUsdBn: 1.7,
-    annualPayrollUsdBn: 14,
-    annualTaxesUsdBn: 1,
-    companyEmployees: 125_000,
-    ecosystemInvestmentUsdBn: 15,
-    sourceUrl: "https://ir.tesla.com/#quarterly-disclosure",
+    sourceUrl: "https://www.cnbc.com/quotes/TSLA",
   },
   {
     id: "dara-khosrowshahi",
@@ -272,13 +145,7 @@ const leaders: LeaderInput[] = [
     ticker: "UBER",
     sector: "Mobility & delivery",
     country: "United States",
-    sharesOutstandingBn: 2.1,
-    baselineMarketCapUsdBn: 70,
-    annualPayrollUsdBn: 5,
-    annualTaxesUsdBn: 3,
-    companyEmployees: 32_000,
-    ecosystemInvestmentUsdBn: 18,
-    sourceUrl: "https://investor.uber.com/financials/default.aspx",
+    sourceUrl: "https://www.cnbc.com/quotes/UBER",
   },
   {
     id: "brian-chesky",
@@ -288,13 +155,7 @@ const leaders: LeaderInput[] = [
     ticker: "ABNB",
     sector: "Travel & hospitality",
     country: "United States",
-    sharesOutstandingBn: 0.43,
-    baselineMarketCapUsdBn: 47,
-    annualPayrollUsdBn: 0.8,
-    annualTaxesUsdBn: 0.5,
-    companyEmployees: 7_300,
-    ecosystemInvestmentUsdBn: 5,
-    sourceUrl: "https://investors.airbnb.com/financials/default.aspx",
+    sourceUrl: "https://www.cnbc.com/quotes/ABNB",
   },
   ...additionalLeaders,
 ];
@@ -357,6 +218,7 @@ async function fetchQuotes(tickers: string[]): Promise<Map<string, Quote>> {
       dailyChangePct: Number.isFinite(change) ? change : 0,
       realTime: result.realTime === "true",
       currencyCode: result.currencyCode ?? "USD",
+      fxRateLocalPerUsd: null,
     });
   }
   return quotes;
@@ -390,7 +252,11 @@ async function getFxSnapshot(currencies: string[]): Promise<FxSnapshot> {
     if (!foreignCurrencies.every((currency) => Number(rates.get(currency)) > 0)) {
       throw new Error("FX provider omitted a required currency.");
     }
-    cachedFxSnapshot = { date: payload.date, fetchedAt: Date.now(), rates };
+    cachedFxSnapshot = {
+      date: payload.date.slice(0, 10),
+      fetchedAt: Date.now(),
+      rates,
+    };
     return cachedFxSnapshot;
   } catch (error) {
     if (
@@ -422,6 +288,7 @@ async function getQuoteSnapshot(): Promise<QuoteSnapshot> {
         quotes.delete(ticker);
         continue;
       }
+      quote.fxRateLocalPerUsd = Number(localUnitsPerUsd);
       quote.marketCapUsdBn /= localUnitsPerUsd;
     }
     if (quotes.size === 0) {
@@ -437,25 +304,6 @@ async function getQuoteSnapshot(): Promise<QuoteSnapshot> {
   } finally {
     inFlightSnapshot = undefined;
   }
-}
-
-function scoreComponent(value: number, maximum: number): number {
-  if (maximum <= 0) return 0;
-  return (Math.log1p(Math.max(0, value)) / Math.log1p(maximum)) * 100;
-}
-
-function estimateAdditionalImpact(leader: LeaderInput) {
-  const productivityRate = PRODUCTIVITY_RATE_BY_SECTOR[leader.sector] ?? 0.08;
-  const downstreamMultiplier =
-    DOWNSTREAM_VALUE_MULTIPLIER_BY_SECTOR[leader.sector] ?? 0.8;
-
-  return {
-    annualPhilanthropyUsdBn: leader.annualPayrollUsdBn * 0.005,
-    annualProductivityValueUsdBn:
-      leader.annualPayrollUsdBn * productivityRate,
-    downstreamBusinessValueUsdBn:
-      leader.ecosystemInvestmentUsdBn * downstreamMultiplier,
-  };
 }
 
 async function buildLeaderboard() {
@@ -478,33 +326,12 @@ async function buildLeaderboard() {
   const available = leaders.flatMap((leader) => {
     const quote = snapshot.quotes.get(leader.ticker);
     if (!quote) return [];
-    const marketCapUsdBn = quote.marketCapUsdBn;
-    const marketValueCreatedUsdBn = Math.max(
-      0,
-      marketCapUsdBn - leader.baselineMarketCapUsdBn,
-    );
     const portrait = portraits.get(leader.name);
-    const modeledImpact = estimateAdditionalImpact(leader);
-    return [{ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait, modeledImpact }];
+    return [{ leader, quote, portrait }];
   });
-  const maxMarketValue = Math.max(...available.map((row) => row.marketValueCreatedUsdBn));
-  const maxPayroll = Math.max(...available.map((row) => row.leader.annualPayrollUsdBn));
-  const maxTaxes = Math.max(...available.map((row) => row.leader.annualTaxesUsdBn));
-  const maxEcosystem = Math.max(
-    ...available.map((row) => row.leader.ecosystemInvestmentUsdBn),
-  );
-  const maxPhilanthropy = Math.max(
-    ...available.map((row) => row.modeledImpact.annualPhilanthropyUsdBn),
-  );
-  const maxProductivity = Math.max(
-    ...available.map((row) => row.modeledImpact.annualProductivityValueUsdBn),
-  );
-  const maxDownstreamBusinessValue = Math.max(
-    ...available.map((row) => row.modeledImpact.downstreamBusinessValueUsdBn),
-  );
 
   const ranked = available
-    .map(({ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait, modeledImpact }) => ({
+    .map(({ leader, quote, portrait }) => ({
       id: leader.id,
       name: leader.name,
       role: leader.role,
@@ -512,34 +339,33 @@ async function buildLeaderboard() {
       ticker: leader.ticker,
       sector: leader.sector,
       country: leader.country,
-      impactScore:
-        SCORE_WEIGHTS.marketValue * scoreComponent(marketValueCreatedUsdBn, maxMarketValue) +
-        SCORE_WEIGHTS.downstreamBusiness *
-          scoreComponent(modeledImpact.downstreamBusinessValueUsdBn, maxDownstreamBusinessValue) +
-        SCORE_WEIGHTS.productivity *
-          scoreComponent(modeledImpact.annualProductivityValueUsdBn, maxProductivity) +
-        SCORE_WEIGHTS.payroll * scoreComponent(leader.annualPayrollUsdBn, maxPayroll) +
-        SCORE_WEIGHTS.taxes * scoreComponent(leader.annualTaxesUsdBn, maxTaxes) +
-        SCORE_WEIGHTS.philanthropy *
-          scoreComponent(modeledImpact.annualPhilanthropyUsdBn, maxPhilanthropy) +
-        SCORE_WEIGHTS.ecosystem *
-          scoreComponent(leader.ecosystemInvestmentUsdBn, maxEcosystem),
-      marketValueCreatedUsdBn,
-      annualPayrollUsdBn: leader.annualPayrollUsdBn,
-      annualTaxesUsdBn: leader.annualTaxesUsdBn,
-      companyEmployees: leader.companyEmployees,
-      ecosystemInvestmentUsdBn: leader.ecosystemInvestmentUsdBn,
-      ...modeledImpact,
-      marketCapUsdBn,
+      marketValueCreatedUsdBn: null,
+      annualPayrollUsdBn: null,
+      annualTaxesUsdBn: null,
+      companyEmployees: null,
+      ecosystemInvestmentUsdBn: null,
+      annualPhilanthropyUsdBn: null,
+      annualProductivityValueUsdBn: null,
+      downstreamBusinessValueUsdBn: null,
+      marketCapUsdBn: quote.marketCapUsdBn,
       dailyChangePct: quote.dailyChangePct,
-      evidenceLabel: "Live quote + modeled estimates · not audited",
+      evidenceLabel:
+        "CNBC live market quote; no dated comparable source is included for the other impact measures.",
       sourceUrl: leader.sourceUrl,
+      quoteAsOf: quote.quoteTime ? new Date(quote.quoteTime).toISOString() : null,
+      quoteCurrencyCode: quote.currencyCode,
+      fxAsOf: quote.currencyCode === "USD" ? null : snapshot.fxAsOf,
+      fxRateLocalPerUsd: quote.fxRateLocalPerUsd,
+      fxSourceUrl:
+        quote.currencyCode === "USD"
+          ? null
+          : `https://api.frankfurter.dev/v1/${snapshot.fxAsOf}?base=USD&symbols=${encodeURIComponent(quote.currencyCode)}`,
       portraitUrl: portrait?.portraitUrl ?? null,
       portraitSourceUrl: portrait?.portraitSourceUrl ?? null,
       portraitAttribution: portrait?.portraitAttribution ?? null,
       quoteTime: quote.quoteTime,
     }))
-    .sort((a, b) => b.impactScore - a.impactScore);
+    .sort((a, b) => b.marketCapUsdBn - a.marketCapUsdBn);
 
   const mostRecentQuoteTime = Math.max(...ranked.map((leader) => leader.quoteTime));
   const quoteAgeMs = mostRecentQuoteTime
@@ -575,19 +401,6 @@ router.get("/impact/leaderboard", async (req, res): Promise<void> => {
     const search = query.data.search?.trim().toLowerCase();
     const sector = query.data.sector;
     const rows = [...data.ranked];
-    if (query.data.sort === "market-value") {
-      rows.sort((a, b) => b.marketValueCreatedUsdBn - a.marketValueCreatedUsdBn);
-    } else if (query.data.sort === "workforce") {
-      rows.sort((a, b) => b.companyEmployees - a.companyEmployees);
-    } else if (query.data.sort === "taxes") {
-      rows.sort((a, b) => b.annualTaxesUsdBn - a.annualTaxesUsdBn);
-    } else if (query.data.sort === "philanthropy") {
-      rows.sort((a, b) => b.annualPhilanthropyUsdBn - a.annualPhilanthropyUsdBn);
-    } else if (query.data.sort === "productivity") {
-      rows.sort((a, b) => b.annualProductivityValueUsdBn - a.annualProductivityValueUsdBn);
-    } else if (query.data.sort === "downstream-business") {
-      rows.sort((a, b) => b.downstreamBusinessValueUsdBn - a.downstreamBusinessValueUsdBn);
-    }
     const filtered = rows.filter((leader) => {
       const matchesSearch =
         !search ||
@@ -619,34 +432,18 @@ router.get("/impact/summary", async (req, res): Promise<void> => {
     res.json(
       GetImpactSummaryResponse.parse({
         peopleTracked: data.ranked.length,
-        totalMarketValueCreatedUsdBn: data.ranked.reduce(
-          (sum, leader) => sum + leader.marketValueCreatedUsdBn,
+        totalMarketCapUsdBn: data.ranked.reduce(
+          (sum, leader) => sum + leader.marketCapUsdBn,
           0,
         ),
-        annualPayrollUsdBn: data.ranked.reduce(
-          (sum, leader) => sum + leader.annualPayrollUsdBn,
-          0,
-        ),
-        annualTaxesUsdBn: data.ranked.reduce(
-          (sum, leader) => sum + leader.annualTaxesUsdBn,
-          0,
-        ),
-        annualPhilanthropyUsdBn: data.ranked.reduce(
-          (sum, leader) => sum + leader.annualPhilanthropyUsdBn,
-          0,
-        ),
-        annualProductivityValueUsdBn: data.ranked.reduce(
-          (sum, leader) => sum + leader.annualProductivityValueUsdBn,
-          0,
-        ),
-        downstreamBusinessValueUsdBn: data.ranked.reduce(
-          (sum, leader) => sum + leader.downstreamBusinessValueUsdBn,
-          0,
-        ),
-        companyEmployees: data.ranked.reduce(
-          (sum, leader) => sum + leader.companyEmployees,
-          0,
-        ),
+        totalMarketValueCreatedUsdBn: null,
+        annualPayrollUsdBn: null,
+        annualTaxesUsdBn: null,
+        ecosystemInvestmentUsdBn: null,
+        annualPhilanthropyUsdBn: null,
+        annualProductivityValueUsdBn: null,
+        downstreamBusinessValueUsdBn: null,
+        companyEmployees: null,
         updatedAt: data.updatedAt,
         marketStatus: data.marketStatus,
         dataNote: DATA_NOTE,

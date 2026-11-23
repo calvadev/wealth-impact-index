@@ -8,13 +8,23 @@
 
 export interface ImpactSummary {
   peopleTracked: number;
-  totalMarketValueCreatedUsdBn: number;
-  annualPayrollUsdBn: number;
-  annualTaxesUsdBn: number;
-  annualPhilanthropyUsdBn: number;
-  annualProductivityValueUsdBn: number;
-  downstreamBusinessValueUsdBn: number;
-  companyEmployees: number;
+  totalMarketCapUsdBn: number;
+  /** @nullable */
+  totalMarketValueCreatedUsdBn: number | null;
+  /** @nullable */
+  annualPayrollUsdBn: number | null;
+  /** @nullable */
+  annualTaxesUsdBn: number | null;
+  /** @nullable */
+  ecosystemInvestmentUsdBn: number | null;
+  /** @nullable */
+  annualPhilanthropyUsdBn: number | null;
+  /** @nullable */
+  annualProductivityValueUsdBn: number | null;
+  /** @nullable */
+  downstreamBusinessValueUsdBn: number | null;
+  /** @nullable */
+  companyEmployees: number | null;
   updatedAt: Date;
   marketStatus: string;
   dataNote: string;

@@ -18,14 +18,14 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * @summary Get the ranked wealth-creation leaderboard
+ * @summary Get the live market-capitalization leaderboard
  */
-export const getImpactLeaderboardQuerySortDefault = `score`;
+export const getImpactLeaderboardQuerySortDefault = `market-cap`;
 
 export const GetImpactLeaderboardQueryParams = zod.object({
   "search": zod.coerce.string().optional(),
   "sector": zod.coerce.string().optional(),
-  "sort": zod.enum(['score', 'market-value', 'workforce', 'taxes', 'philanthropy', 'productivity', 'downstream-business']).default(getImpactLeaderboardQuerySortDefault)
+  "sort": zod.enum(['market-cap']).default(getImpactLeaderboardQuerySortDefault)
 })
 
 export const GetImpactLeaderboardResponse = zod.object({
@@ -38,19 +38,23 @@ export const GetImpactLeaderboardResponse = zod.object({
   "ticker": zod.string(),
   "sector": zod.string(),
   "country": zod.string(),
-  "impactScore": zod.number(),
-  "marketValueCreatedUsdBn": zod.number(),
-  "annualPayrollUsdBn": zod.number(),
-  "annualTaxesUsdBn": zod.number(),
-  "companyEmployees": zod.int(),
-  "ecosystemInvestmentUsdBn": zod.number(),
-  "annualPhilanthropyUsdBn": zod.number(),
-  "annualProductivityValueUsdBn": zod.number(),
-  "downstreamBusinessValueUsdBn": zod.number(),
+  "marketValueCreatedUsdBn": zod.number().nullable(),
+  "annualPayrollUsdBn": zod.number().nullable(),
+  "annualTaxesUsdBn": zod.number().nullable(),
+  "ecosystemInvestmentUsdBn": zod.number().nullable(),
+  "companyEmployees": zod.int().nullable(),
+  "annualPhilanthropyUsdBn": zod.number().nullable(),
+  "annualProductivityValueUsdBn": zod.number().nullable(),
+  "downstreamBusinessValueUsdBn": zod.number().nullable(),
   "marketCapUsdBn": zod.number(),
   "dailyChangePct": zod.number(),
   "evidenceLabel": zod.string(),
   "sourceUrl": zod.url(),
+  "quoteAsOf": zod.coerce.date().nullable(),
+  "quoteCurrencyCode": zod.string(),
+  "fxAsOf": zod.coerce.date().nullable(),
+  "fxRateLocalPerUsd": zod.number().nullable(),
+  "fxSourceUrl": zod.url().nullable(),
   "portraitUrl": zod.url().nullable(),
   "portraitSourceUrl": zod.url().nullable(),
   "portraitAttribution": zod.string().nullable()
@@ -67,13 +71,15 @@ export const GetImpactLeaderboardResponse = zod.object({
  */
 export const GetImpactSummaryResponse = zod.object({
   "peopleTracked": zod.int(),
-  "totalMarketValueCreatedUsdBn": zod.number(),
-  "annualPayrollUsdBn": zod.number(),
-  "annualTaxesUsdBn": zod.number(),
-  "annualPhilanthropyUsdBn": zod.number(),
-  "annualProductivityValueUsdBn": zod.number(),
-  "downstreamBusinessValueUsdBn": zod.number(),
-  "companyEmployees": zod.int(),
+  "totalMarketCapUsdBn": zod.number(),
+  "totalMarketValueCreatedUsdBn": zod.number().nullable(),
+  "annualPayrollUsdBn": zod.number().nullable(),
+  "annualTaxesUsdBn": zod.number().nullable(),
+  "ecosystemInvestmentUsdBn": zod.number().nullable(),
+  "annualPhilanthropyUsdBn": zod.number().nullable(),
+  "annualProductivityValueUsdBn": zod.number().nullable(),
+  "downstreamBusinessValueUsdBn": zod.number().nullable(),
+  "companyEmployees": zod.int().nullable(),
   "updatedAt": zod.coerce.date(),
   "marketStatus": zod.string(),
   "dataNote": zod.string()

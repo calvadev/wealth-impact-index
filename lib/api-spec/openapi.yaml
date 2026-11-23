@@ -30,7 +30,7 @@ paths:
     get:
       operationId: getImpactLeaderboard
       tags: [impact]
-      summary: Get the ranked wealth-creation leaderboard
+      summary: Get the live market-capitalization leaderboard
       parameters:
         - name: search
           in: query
@@ -47,11 +47,11 @@ paths:
           required: false
           schema:
             type: string
-            enum: [score, market-value, workforce, taxes, philanthropy, productivity, downstream-business]
-            default: score
+            enum: [market-cap]
+            default: market-cap
       responses:
         "200":
-          description: Ranked leaders and their sourced economic contribution estimates
+          description: Leaders ranked by live market capitalization, with unavailable measures explicitly null
           content:
             application/json:
               schema:
@@ -88,12 +88,11 @@ components:
         - ticker
         - sector
         - country
-        - impactScore
         - marketValueCreatedUsdBn
         - annualPayrollUsdBn
         - annualTaxesUsdBn
-        - companyEmployees
         - ecosystemInvestmentUsdBn
+        - companyEmployees
         - annualPhilanthropyUsdBn
         - annualProductivityValueUsdBn
         - downstreamBusinessValueUsdBn
@@ -101,6 +100,11 @@ components:
         - dailyChangePct
         - evidenceLabel
         - sourceUrl
+        - quoteAsOf
+        - quoteCurrencyCode
+        - fxAsOf
+        - fxRateLocalPerUsd
+        - fxSourceUrl
         - portraitUrl
         - portraitSourceUrl
         - portraitAttribution
@@ -113,19 +117,23 @@ components:
         ticker: { type: string }
         sector: { type: string }
         country: { type: string }
-        impactScore: { type: number }
-        marketValueCreatedUsdBn: { type: number }
-        annualPayrollUsdBn: { type: number }
-        annualTaxesUsdBn: { type: number }
-        companyEmployees: { type: integer }
-        ecosystemInvestmentUsdBn: { type: number }
-        annualPhilanthropyUsdBn: { type: number }
-        annualProductivityValueUsdBn: { type: number }
-        downstreamBusinessValueUsdBn: { type: number }
+        marketValueCreatedUsdBn: { type: ["number", "null"] }
+        annualPayrollUsdBn: { type: ["number", "null"] }
+        annualTaxesUsdBn: { type: ["number", "null"] }
+        ecosystemInvestmentUsdBn: { type: ["number", "null"] }
+        companyEmployees: { type: ["integer", "null"] }
+        annualPhilanthropyUsdBn: { type: ["number", "null"] }
+        annualProductivityValueUsdBn: { type: ["number", "null"] }
+        downstreamBusinessValueUsdBn: { type: ["number", "null"] }
         marketCapUsdBn: { type: number }
         dailyChangePct: { type: number }
         evidenceLabel: { type: string }
         sourceUrl: { type: string, format: uri }
+        quoteAsOf: { type: ["string", "null"], format: date-time }
+        quoteCurrencyCode: { type: string }
+        fxAsOf: { type: ["string", "null"], format: date }
+        fxRateLocalPerUsd: { type: ["number", "null"] }
+        fxSourceUrl: { type: ["string", "null"], format: uri }
         portraitUrl: { type: ["string", "null"], format: uri }
         portraitSourceUrl: { type: ["string", "null"], format: uri }
         portraitAttribution: { type: ["string", "null"] }
@@ -152,9 +160,11 @@ components:
       type: object
       required:
         - peopleTracked
+        - totalMarketCapUsdBn
         - totalMarketValueCreatedUsdBn
         - annualPayrollUsdBn
         - annualTaxesUsdBn
+        - ecosystemInvestmentUsdBn
         - annualPhilanthropyUsdBn
         - annualProductivityValueUsdBn
         - downstreamBusinessValueUsdBn
@@ -164,13 +174,15 @@ components:
         - dataNote
       properties:
         peopleTracked: { type: integer }
-        totalMarketValueCreatedUsdBn: { type: number }
-        annualPayrollUsdBn: { type: number }
-        annualTaxesUsdBn: { type: number }
-        annualPhilanthropyUsdBn: { type: number }
-        annualProductivityValueUsdBn: { type: number }
-        downstreamBusinessValueUsdBn: { type: number }
-        companyEmployees: { type: integer }
+        totalMarketCapUsdBn: { type: number }
+        totalMarketValueCreatedUsdBn: { type: ["number", "null"] }
+        annualPayrollUsdBn: { type: ["number", "null"] }
+        annualTaxesUsdBn: { type: ["number", "null"] }
+        ecosystemInvestmentUsdBn: { type: ["number", "null"] }
+        annualPhilanthropyUsdBn: { type: ["number", "null"] }
+        annualProductivityValueUsdBn: { type: ["number", "null"] }
+        downstreamBusinessValueUsdBn: { type: ["number", "null"] }
+        companyEmployees: { type: ["integer", "null"] }
         updatedAt:
           type: string
           format: date-time

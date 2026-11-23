@@ -172,7 +172,7 @@ export const getGetImpactLeaderboardUrl = (params?: GetImpactLeaderboardParams,)
 }
 
 /**
- * @summary Get the ranked wealth-creation leaderboard
+ * @summary Get the live market-capitalization leaderboard
  */
 export const getImpactLeaderboard = async (params?: GetImpactLeaderboardParams, options?: Parameters<typeof customFetch>[1]): Promise<ImpactLeaderboard> => {
 
@@ -243,7 +243,7 @@ export function useGetImpactLeaderboard<TData = Awaited<ReturnType<typeof getImp
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Get the ranked wealth-creation leaderboard
+ * @summary Get the live market-capitalization leaderboard
  */
 
 export function useGetImpactLeaderboard<TData = Awaited<ReturnType<typeof getImpactLeaderboard>>, TError = ErrorType<unknown>>(

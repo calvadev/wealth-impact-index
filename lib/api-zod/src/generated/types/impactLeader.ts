@@ -15,19 +15,35 @@ export interface ImpactLeader {
   ticker: string;
   sector: string;
   country: string;
-  impactScore: number;
-  marketValueCreatedUsdBn: number;
-  annualPayrollUsdBn: number;
-  annualTaxesUsdBn: number;
-  companyEmployees: number;
-  ecosystemInvestmentUsdBn: number;
-  annualPhilanthropyUsdBn: number;
-  annualProductivityValueUsdBn: number;
-  downstreamBusinessValueUsdBn: number;
+  /** @nullable */
+  marketValueCreatedUsdBn: number | null;
+  /** @nullable */
+  annualPayrollUsdBn: number | null;
+  /** @nullable */
+  annualTaxesUsdBn: number | null;
+  /** @nullable */
+  ecosystemInvestmentUsdBn: number | null;
+  /** @nullable */
+  companyEmployees: number | null;
+  /** @nullable */
+  annualPhilanthropyUsdBn: number | null;
+  /** @nullable */
+  annualProductivityValueUsdBn: number | null;
+  /** @nullable */
+  downstreamBusinessValueUsdBn: number | null;
   marketCapUsdBn: number;
   dailyChangePct: number;
   evidenceLabel: string;
   sourceUrl: string;
+  /** @nullable */
+  quoteAsOf: Date | null;
+  quoteCurrencyCode: string;
+  /** @nullable */
+  fxAsOf: Date | null;
+  /** @nullable */
+  fxRateLocalPerUsd: number | null;
+  /** @nullable */
+  fxSourceUrl: string | null;
   /** @nullable */
   portraitUrl: string | null;
   /** @nullable */

@@ -10,11 +10,5 @@ export type GetImpactLeaderboardSort = typeof GetImpactLeaderboardSort[keyof typ
 
 
 export const GetImpactLeaderboardSort = {
-  score: 'score',
-  'market-value': 'market-value',
-  workforce: 'workforce',
-  taxes: 'taxes',
-  philanthropy: 'philanthropy',
-  productivity: 'productivity',
-  'downstream-business': 'downstream-business',
+  'market-cap': 'market-cap',
 } as const;

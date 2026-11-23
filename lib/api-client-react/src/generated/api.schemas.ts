@@ -18,19 +18,35 @@ export interface ImpactLeader {
   ticker: string;
   sector: string;
   country: string;
-  impactScore: number;
-  marketValueCreatedUsdBn: number;
-  annualPayrollUsdBn: number;
-  annualTaxesUsdBn: number;
-  companyEmployees: number;
-  ecosystemInvestmentUsdBn: number;
-  annualPhilanthropyUsdBn: number;
-  annualProductivityValueUsdBn: number;
-  downstreamBusinessValueUsdBn: number;
+  /** @nullable */
+  marketValueCreatedUsdBn: number | null;
+  /** @nullable */
+  annualPayrollUsdBn: number | null;
+  /** @nullable */
+  annualTaxesUsdBn: number | null;
+  /** @nullable */
+  ecosystemInvestmentUsdBn: number | null;
+  /** @nullable */
+  companyEmployees: number | null;
+  /** @nullable */
+  annualPhilanthropyUsdBn: number | null;
+  /** @nullable */
+  annualProductivityValueUsdBn: number | null;
+  /** @nullable */
+  downstreamBusinessValueUsdBn: number | null;
   marketCapUsdBn: number;
   dailyChangePct: number;
   evidenceLabel: string;
   sourceUrl: string;
+  /** @nullable */
+  quoteAsOf: string | null;
+  quoteCurrencyCode: string;
+  /** @nullable */
+  fxAsOf: string | null;
+  /** @nullable */
+  fxRateLocalPerUsd: number | null;
+  /** @nullable */
+  fxSourceUrl: string | null;
   /** @nullable */
   portraitUrl: string | null;
   /** @nullable */
@@ -49,13 +65,23 @@ export interface ImpactLeaderboard {
 
 export interface ImpactSummary {
   peopleTracked: number;
-  totalMarketValueCreatedUsdBn: number;
-  annualPayrollUsdBn: number;
-  annualTaxesUsdBn: number;
-  annualPhilanthropyUsdBn: number;
-  annualProductivityValueUsdBn: number;
-  downstreamBusinessValueUsdBn: number;
-  companyEmployees: number;
+  totalMarketCapUsdBn: number;
+  /** @nullable */
+  totalMarketValueCreatedUsdBn: number | null;
+  /** @nullable */
+  annualPayrollUsdBn: number | null;
+  /** @nullable */
+  annualTaxesUsdBn: number | null;
+  /** @nullable */
+  ecosystemInvestmentUsdBn: number | null;
+  /** @nullable */
+  annualPhilanthropyUsdBn: number | null;
+  /** @nullable */
+  annualProductivityValueUsdBn: number | null;
+  /** @nullable */
+  downstreamBusinessValueUsdBn: number | null;
+  /** @nullable */
+  companyEmployees: number | null;
   updatedAt: string;
   marketStatus: string;
   dataNote: string;
@@ -71,12 +97,6 @@ export type GetImpactLeaderboardSort = typeof GetImpactLeaderboardSort[keyof typ
 
 
 export const GetImpactLeaderboardSort = {
-  score: 'score',
-  'market-value': 'market-value',
-  workforce: 'workforce',
-  taxes: 'taxes',
-  philanthropy: 'philanthropy',
-  productivity: 'productivity',
-  'downstream-business': 'downstream-business',
+  'market-cap': 'market-cap',
 } as const;
 

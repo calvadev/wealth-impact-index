@@ -13,12 +13,10 @@ const queryClient = new QueryClient();
 function Home() {
   const [search, setSearch] = useState('');
   const [sector, setSector] = useState('');
-  const [sort, setSort] = useState<'score' | 'market-value' | 'workforce' | 'taxes' | 'philanthropy' | 'productivity' | 'downstream-business'>('score');
   const [selectedLeader, setSelectedLeader] = useState<ImpactLeader | null>(null);
   const leaderboardQuery = useGetImpactLeaderboard({
     search: search.trim() || undefined,
     sector: sector || undefined,
-    sort,
   }, { query: { refetchInterval: 60000 } });
   const summaryQuery = useGetImpactSummary({ query: { refetchInterval: 60000 } });
   const leaderboard = leaderboardQuery.data;
@@ -30,6 +28,10 @@ function Home() {
 
   const money = (value: number, digits = 1) =>
     `$${value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}B`;
+  const availableMoney = (value: number | null, digits = 1) =>
+    value === null ? 'Unavailable' : money(value, digits);
+  const availableCount = (value: number | null) =>
+    value === null ? 'Unavailable' : compact(value);
   const compact = (value: number) => value.toLocaleString('en-US');
   const timeLabel = (value?: string) => {
     if (!value) return 'Awaiting first update';
@@ -67,26 +69,26 @@ function Home() {
               Value made.<br /><span className="text-primary">Value shared.</span>
             </h1>
             <p className="mt-6 max-w-[620px] text-[15px] leading-7 text-muted-foreground sm:text-[17px]">
-              A public-interest ranking of people behind economic value — including wages, taxes, philanthropy, productivity gains, and the businesses their products help enable.
+              A live market-capitalization ranking of companies connected to prominent business leaders. Other impact figures are shown as unavailable unless dated evidence is available.
             </p>
           </div>
           <aside className="rise rise-delay-1 border-l-2 border-accent pl-5 md:mb-1">
             <div className="mb-3 flex items-center gap-2 font-data text-[10px] uppercase tracking-[.15em] text-muted-foreground"><ShieldCheck size={14} className="text-primary" /> Not a net-worth list</div>
-            <p className="font-display text-[22px] leading-[1.2] tracking-[-.02em]">The score tracks attributed value creation, not what any one person owns.</p>
+            <p className="font-display text-[22px] leading-[1.2] tracking-[-.02em]">This is a company market-cap ranking, not a personal wealth or impact score.</p>
           </aside>
         </section>
 
-        <section aria-label="Cohort totals" className="grid grid-cols-2 border-b border-foreground/15 sm:grid-cols-3 lg:grid-cols-5">
+        <section aria-label="Cohort totals" className="grid grid-cols-2 border-b border-foreground/15 sm:grid-cols-4">
           <Metric label="People tracked" value={summary ? compact(summary.peopleTracked) : '—'} note="Across included sectors" icon={<UsersRound size={15} />} loading={summaryQuery.isLoading} />
-          <Metric label="Value created" value={summary ? money(summary.totalMarketValueCreatedUsdBn) : '—'} note="Attributed market value" loading={summaryQuery.isLoading} />
-          <Metric label="Annual payroll" value={summary ? money(summary.annualPayrollUsdBn) : '—'} note="Illustrative company estimates" loading={summaryQuery.isLoading} />
-          <Metric label="Annual taxes" value={summary ? money(summary.annualTaxesUsdBn) : '—'} note="Illustrative company estimates" loading={summaryQuery.isLoading} />
-          <Metric label="Company employees" value={summary ? compact(summary.companyEmployees) : '—'} note="Reported company headcount" loading={summaryQuery.isLoading} last />
+          <Metric label="Market capitalization" value={summary ? money(summary.totalMarketCapUsdBn) : '—'} note="Current quote values, USD billions" loading={summaryQuery.isLoading} />
+          <Metric label="Annual payroll" value={summary ? availableMoney(summary.annualPayrollUsdBn) : '—'} note="No dated comparable total" loading={summaryQuery.isLoading} />
+          <Metric label="Company employees" value={summary ? availableCount(summary.companyEmployees) : '—'} note="No dated comparable total" loading={summaryQuery.isLoading} last />
         </section>
-        <section aria-label="Additional modeled impact totals" className="grid grid-cols-2 border-b border-foreground/15 sm:grid-cols-3">
-          <Metric label="Philanthropy / yr" value={summary ? money(summary.annualPhilanthropyUsdBn) : '—'} note="0.5% of payroll proxy" loading={summaryQuery.isLoading} />
-          <Metric label="Productivity value / yr" value={summary ? money(summary.annualProductivityValueUsdBn) : '—'} note="Sector-based customer value proxy" loading={summaryQuery.isLoading} />
-          <Metric label="New business value" value={summary ? money(summary.downstreamBusinessValueUsdBn) : '—'} note="0.3–2.5× ecosystem proxy" loading={summaryQuery.isLoading} last />
+        <section aria-label="Other economic measure coverage" className="grid grid-cols-2 border-b border-foreground/15 sm:grid-cols-4">
+          <Metric label="Annual taxes" value={summary ? availableMoney(summary.annualTaxesUsdBn) : '—'} note="No dated comparable total" loading={summaryQuery.isLoading} />
+          <Metric label="Ecosystem investment" value={summary ? availableMoney(summary.ecosystemInvestmentUsdBn) : '—'} note="No dated comparable total" loading={summaryQuery.isLoading} />
+          <Metric label="Philanthropy / productivity" value="Unavailable" note="No verified comparable totals" loading={summaryQuery.isLoading} />
+          <Metric label="Market value created" value={summary ? availableMoney(summary.totalMarketValueCreatedUsdBn) : '—'} note="Historical baseline unavailable" loading={summaryQuery.isLoading} last />
         </section>
         {summaryQuery.isError && (
           <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground" role="status">
@@ -100,7 +102,7 @@ function Home() {
             <div>
               <div className="font-data text-[10px] uppercase tracking-[.16em] text-accent">The index / 01</div>
               <h2 className="font-display mt-2 text-[42px] leading-none tracking-[-.04em] sm:text-[50px]">Economic leaders</h2>
-              <p className="mt-3 text-sm text-muted-foreground">Ranked by measured contribution across company and community.</p>
+              <p className="mt-3 text-sm text-muted-foreground">Ranked by current company market capitalization only.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
               <span className="font-data uppercase tracking-[.08em]">Fetched</span>
@@ -123,26 +125,19 @@ function Home() {
                 </select>
                 <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               </label>
-              <label className="relative">
-                <span className="sr-only">Sort ranking</span>
-                <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} data-testid="select-sort" className="h-10 min-w-[165px] appearance-none border border-border bg-card pl-3 pr-9 text-[12px] font-medium outline-none focus:border-primary">
-                  <option value="score">Sort: Impact score</option><option value="market-value">Sort: Value created</option><option value="workforce">Sort: Workforce</option><option value="taxes">Sort: Annual taxes</option><option value="philanthropy">Sort: Philanthropy</option><option value="productivity">Sort: Productivity value</option><option value="downstream-business">Sort: New business value</option>
-                </select>
-                <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              </label>
             </div>
           </div>
 
           <div className="overflow-hidden border border-border bg-card">
-            <div className="hidden grid-cols-[54px_minmax(230px,1.6fr)_100px_minmax(120px,1fr)_110px_110px_115px] items-center gap-3 border-b border-border bg-secondary/65 px-5 py-3 font-data text-[9px] uppercase tracking-[.12em] text-muted-foreground lg:grid">
-              <span>Rank</span><span>Person / company</span><span>Impact score</span><span>Value created</span><span>Payroll / yr</span><span>Taxes / yr</span><span>Employees</span>
+            <div className="hidden grid-cols-[54px_minmax(230px,1.6fr)_minmax(130px,1fr)_100px] items-center gap-3 border-b border-border bg-secondary/65 px-5 py-3 font-data text-[9px] uppercase tracking-[.12em] text-muted-foreground lg:grid">
+              <span>Rank</span><span>Person / company</span><span>Market capitalization</span><span>Daily change</span>
             </div>
             {leaderboardQuery.isLoading ? (
               <div className="divide-y divide-border" aria-label="Loading rankings" data-testid="loading-leaderboard">
-                {[0, 1, 2, 3, 4].map((item) => <div key={item} className="grid grid-cols-[42px_1fr_90px] gap-4 px-5 py-5 lg:grid-cols-[54px_minmax(230px,1.6fr)_100px_minmax(120px,1fr)_110px_110px_115px]">
+                {[0, 1, 2, 3, 4].map((item) => <div key={item} className="grid grid-cols-[42px_1fr_90px] gap-4 px-5 py-5 lg:grid-cols-[54px_minmax(230px,1.6fr)_minmax(130px,1fr)_100px]">
                   <div className="h-4 w-6 animate-pulse bg-secondary" />
                   <div className="space-y-2"><div className="h-4 w-40 max-w-full animate-pulse bg-secondary" /><div className="h-3 w-28 animate-pulse bg-secondary" /></div>
-                  <div className="h-5 w-12 animate-pulse bg-secondary" /><div className="hidden h-4 w-20 animate-pulse bg-secondary lg:block" /><div className="hidden h-4 w-16 animate-pulse bg-secondary lg:block" /><div className="hidden h-4 w-16 animate-pulse bg-secondary lg:block" /><div className="hidden h-4 w-14 animate-pulse bg-secondary lg:block" />
+                  <div className="h-5 w-12 animate-pulse bg-secondary" /><div className="hidden h-4 w-20 animate-pulse bg-secondary lg:block" />
                 </div>)}
               </div>
             ) : leaderboardQuery.isError ? (
@@ -162,7 +157,7 @@ function Home() {
             ) : (
               <div className="divide-y divide-border">
                 {leaders.map((leader) => (
-                  <article key={leader.id} className="leader-row grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4 sm:grid-cols-[45px_minmax(0,1fr)_100px_130px] sm:px-5 lg:grid-cols-[54px_minmax(230px,1.6fr)_100px_minmax(120px,1fr)_110px_110px_115px]">
+                  <article key={leader.id} className="leader-row grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4 sm:grid-cols-[45px_minmax(0,1fr)_100px_130px] sm:px-5 lg:grid-cols-[54px_minmax(230px,1.6fr)_minmax(130px,1fr)_100px]">
                     <div className="font-data text-[12px] text-muted-foreground" data-testid={`text-rank-${leader.id}`}>{String(leader.rank).padStart(2, '0')}</div>
                     <button onClick={() => setSelectedLeader(leader)} className="min-w-0 text-left" data-testid={`button-open-leader-${leader.id}`}>
                       <span className="flex min-w-0 items-center gap-3">
@@ -176,13 +171,10 @@ function Home() {
                         </span>
                       </span>
                     </button>
-                    <div className="justify-self-end text-right sm:justify-self-start sm:text-left"><span className="font-data text-[16px] font-medium text-primary">{leader.impactScore.toFixed(1)}</span><span className="ml-1 hidden font-data text-[9px] uppercase tracking-wide text-muted-foreground sm:inline">/ 100</span></div>
-                    <div className="hidden sm:block"><div className="font-data text-[13px]">{money(leader.marketValueCreatedUsdBn)}</div><div className="mt-1 text-[9px] uppercase tracking-[.08em] text-muted-foreground">Market value</div></div>
-                    <div className="hidden font-data text-[12px] lg:block">{money(leader.annualPayrollUsdBn)}</div>
-                    <div className="hidden font-data text-[12px] lg:block">{money(leader.annualTaxesUsdBn)}</div>
-                    <div className="hidden font-data text-[12px] lg:block">{compact(leader.companyEmployees)}</div>
+                    <div className="hidden sm:block"><div className="font-data text-[13px]">{money(leader.marketCapUsdBn)}</div><div className="mt-1 text-[9px] uppercase tracking-[.08em] text-muted-foreground">USD billions</div></div>
+                    <div className={`hidden font-data text-[12px] lg:block ${leader.dailyChangePct >= 0 ? 'text-primary' : 'text-accent'}`}>{leader.dailyChangePct >= 0 ? '+' : ''}{leader.dailyChangePct.toFixed(2)}%</div>
                     <button onClick={() => setSelectedLeader(leader)} aria-label={`Inspect ${leader.name}`} className="col-start-2 inline-flex w-fit items-center gap-1 text-[10px] font-semibold uppercase tracking-[.1em] text-primary sm:hidden" data-testid={`button-inspect-mobile-${leader.id}`}>Inspect <ArrowUpRight size={12} /></button>
-                    <div className="col-start-3 row-start-1 text-right sm:hidden"><div className="font-data text-[12px]">{money(leader.marketValueCreatedUsdBn)}</div><div className="mt-1 text-[9px] uppercase tracking-[.07em] text-muted-foreground">Value created</div></div>
+                    <div className="col-start-3 row-start-1 text-right sm:hidden"><div className="font-data text-[12px]">{money(leader.marketCapUsdBn)}</div><div className="mt-1 text-[9px] uppercase tracking-[.07em] text-muted-foreground">Market cap · USD B</div></div>
                   </article>
                 ))}
               </div>
@@ -195,11 +187,10 @@ function Home() {
             <div className="grid gap-8 md:grid-cols-[.8fr_1.2fr] md:gap-16">
             <div><div className="font-data text-[10px] uppercase tracking-[.16em] text-accent">How to read it / 02</div><h2 className="font-display mt-3 text-[38px] leading-[1.02] tracking-[-.04em] sm:text-[48px]">A score with its workings in view.</h2></div>
               <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
-              <MethodItem number="01" title="Value creation" body="Market value created is current market capitalization minus an illustrative company-specific baseline. Baseline periods vary, so this is a comparison proxy, not audited economic output or personal wealth." />
-                <MethodItem number="02" title="Economic footprint" body="Annual payroll, taxes, and ecosystem investment remain illustrative estimates. Company employees are shown separately." />
-                <MethodItem number="03" title="Enabled value" body="The model adds a philanthropy proxy, annual customer productivity value, and downstream business value enabled by products and services. These are sector-based estimates, not measured donations, hours saved, or verified company creation." />
-                <MethodItem number="04" title="A composite index" body="The cohort-relative score uses log-scaled components: 25% market value, 20% downstream business value, 15% productivity value, and 10% each for payroll, taxes, philanthropy, and ecosystem investment." />
-                <MethodItem number="05" title="Evidence and attribution" body="Open a profile for its company source and portrait credit. Company outcomes are attributed for comparison only; they do not prove individual causation or ownership." />
+              <MethodItem number="01" title="Live market capitalization" body="Companies are ordered by current provider-reported market capitalization. Values display in USD billions, with a quote timestamp and direct CNBC quote link in each profile. This is not a measure of personal wealth or individual contribution." />
+                <MethodItem number="02" title="Unavailable measures" body="Payroll, taxes, headcount, ecosystem investment, philanthropy, productivity value, downstream business value, and historical baselines are unavailable. They are not estimated, treated as zero, or included in the ranking." />
+                <MethodItem number="03" title="Currency conversion" body="For non-USD market caps, the local-currency amount is divided by the daily Frankfurter reference rate expressed as local currency per USD. Each profile shows the rate, its date, and a link to the dated rate response." />
+                <MethodItem number="04" title="Periods and attribution" body="Market capitalization is a point-in-time figure, not an annual flow. No reporting period or personal causal attribution is assigned to unavailable company measures." />
             </div>
           </div>
           {summary?.dataNote && <div className="mt-9 border-l-2 border-accent bg-secondary/55 px-5 py-4 text-[12px] leading-6 text-muted-foreground" data-testid="text-methodology-note"><span className="font-semibold text-foreground">Coverage &amp; limitations</span><br />{summary.dataNote}</div>}
@@ -224,24 +215,27 @@ function Home() {
               </div>
             </div>
             <div className="mt-7 flex flex-wrap items-end justify-between gap-5 border-y border-foreground/15 py-5">
-              <div><div className="font-data text-[10px] uppercase tracking-[.12em] text-muted-foreground">Impact score</div><div className="font-display mt-1 text-[54px] leading-none tracking-[-.04em] text-primary">{selectedLeader.impactScore.toFixed(1)}<span className="ml-2 text-base text-muted-foreground">/ 100</span></div></div>
+              <div><div className="font-data text-[10px] uppercase tracking-[.12em] text-muted-foreground">Market capitalization</div><div className="font-display mt-1 text-[42px] leading-none tracking-[-.04em] text-primary sm:text-[54px]">{money(selectedLeader.marketCapUsdBn)}</div><div className="mt-2 font-data text-[9px] uppercase tracking-[.1em] text-muted-foreground">USD billions</div></div>
               <div className="text-right"><div className="font-data text-[10px] uppercase tracking-[.12em] text-muted-foreground">Daily market change</div><div className={`mt-2 flex items-center justify-end gap-1 font-data text-[16px] ${selectedLeader.dailyChangePct >= 0 ? 'text-primary' : 'text-accent'}`}>{selectedLeader.dailyChangePct >= 0 ? <ArrowUpRight size={15} /> : <ArrowDown size={14} />}{Math.abs(selectedLeader.dailyChangePct).toFixed(2)}%</div></div>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-x-5 sm:grid-cols-3">
-              <DetailMetric label="Market value created" value={money(selectedLeader.marketValueCreatedUsdBn)} />
               <DetailMetric label="Market capitalization" value={money(selectedLeader.marketCapUsdBn)} />
-              <DetailMetric label="Annual payroll" value={money(selectedLeader.annualPayrollUsdBn)} />
-              <DetailMetric label="Annual taxes" value={money(selectedLeader.annualTaxesUsdBn)} />
-              <DetailMetric label="Company employees" value={compact(selectedLeader.companyEmployees)} />
-              <DetailMetric label="Ecosystem investment" value={money(selectedLeader.ecosystemInvestmentUsdBn)} />
-              <DetailMetric label="Philanthropy / yr · modeled" value={money(selectedLeader.annualPhilanthropyUsdBn)} />
-              <DetailMetric label="Productivity value / yr · modeled" value={money(selectedLeader.annualProductivityValueUsdBn)} />
-              <DetailMetric label="New business value · modeled" value={money(selectedLeader.downstreamBusinessValueUsdBn)} />
+              <DetailMetric label="Market value created" value={availableMoney(selectedLeader.marketValueCreatedUsdBn)} />
+              <DetailMetric label="Annual payroll · USD billions" value={availableMoney(selectedLeader.annualPayrollUsdBn)} />
+              <DetailMetric label="Annual taxes · USD billions" value={availableMoney(selectedLeader.annualTaxesUsdBn)} />
+              <DetailMetric label="Company employees · people" value={availableCount(selectedLeader.companyEmployees)} />
+              <DetailMetric label="Ecosystem investment · USD billions" value={availableMoney(selectedLeader.ecosystemInvestmentUsdBn)} />
+              <DetailMetric label="Annual philanthropy · USD billions" value={availableMoney(selectedLeader.annualPhilanthropyUsdBn)} />
+              <DetailMetric label="Annual productivity value · USD billions" value={availableMoney(selectedLeader.annualProductivityValueUsdBn)} />
+              <DetailMetric label="Downstream-business value · USD billions" value={availableMoney(selectedLeader.downstreamBusinessValueUsdBn)} />
             </div>
             <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 text-[11px] text-muted-foreground"><span><span className="font-semibold text-foreground">Sector</span> · {selectedLeader.sector}</span><span><span className="font-semibold text-foreground">Country</span> · {selectedLeader.country}</span></div>
             <div className="mt-6 flex flex-col gap-3 border-l-2 border-primary bg-secondary/55 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3"><Landmark size={17} className="mt-0.5 shrink-0 text-primary" /><div><div className="text-[10px] font-semibold uppercase tracking-[.11em]">Evidence &amp; source</div><div className="mt-1 text-[12px] leading-5 text-muted-foreground">{selectedLeader.evidenceLabel}</div></div></div>
-              {selectedLeader.sourceUrl && <a href={selectedLeader.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-primary underline underline-offset-4" data-testid={`link-evidence-${selectedLeader.id}`}>View source <ExternalLink size={13} /></a>}
+              <div className="flex items-start gap-3"><Landmark size={17} className="mt-0.5 shrink-0 text-primary" /><div><div className="text-[10px] font-semibold uppercase tracking-[.11em]">Evidence &amp; source</div><div className="mt-1 text-[12px] leading-5 text-muted-foreground">{selectedLeader.evidenceLabel}</div><div className="mt-1 text-[11px] leading-5 text-muted-foreground">Quote: {timeLabel(selectedLeader.quoteAsOf ?? undefined)} · provider currency {selectedLeader.quoteCurrencyCode}{selectedLeader.fxAsOf && selectedLeader.fxRateLocalPerUsd !== null ? ` · FX: ${selectedLeader.fxRateLocalPerUsd} ${selectedLeader.quoteCurrencyCode} per USD, ${selectedLeader.fxAsOf.slice(0, 10)}` : ''}</div></div></div>
+              <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                {selectedLeader.sourceUrl && <a href={selectedLeader.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary underline underline-offset-4" data-testid={`link-evidence-${selectedLeader.id}`}>View live quote <ExternalLink size={13} /></a>}
+                {selectedLeader.fxSourceUrl && <a href={selectedLeader.fxSourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary underline underline-offset-4" data-testid={`link-fx-evidence-${selectedLeader.id}`}>View dated FX rate <ExternalLink size={13} /></a>}
+              </div>
             </div>
             <p className="mt-4 text-[10px] leading-5 text-muted-foreground">The Impact Index is not a personal-net-worth ranking. Company metrics are displayed as attributed economic contribution and should not be read as individual ownership.</p>
           </section>
