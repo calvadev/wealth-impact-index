@@ -10,7 +10,7 @@ import { getImpactPortraits } from "../lib/impact-portraits";
 const router: IRouter = Router();
 
 const DATA_NOTE =
-  "Market capitalization and daily movement are refreshed from CNBC about every 60 seconds; exchange delays may apply. Non-USD market caps are converted using the latest daily ECB reference rates from Frankfurter. Market value created is current capitalization minus an illustrative company-specific historical baseline; baseline periods vary. Payroll, tax, workforce, and ecosystem figures are illustrative annual estimates for this prototype, not audited data. The score is log-scaled within this cohort: 35% market value created, 25% payroll, 20% taxes, and 20% ecosystem investment. Company-level outcomes are attributed to one leader for comparison and should not be read as proof of individual causation. Portraits are linked to their Wikimedia Commons file pages, which list creators and licenses.";
+  "Market capitalization and daily movement are refreshed from CNBC about every 60 seconds; exchange delays may apply. Non-USD market caps are converted using the latest daily ECB reference rates from Frankfurter. The score is log-scaled within this cohort: 25% market value created, 20% downstream business value, 15% annual productivity value, and 10% each for payroll, taxes, philanthropy, and ecosystem investment. Payroll, tax, workforce, ecosystem, and historical baseline figures are illustrative and not audited. New impact measures are modeled company-level proxies: philanthropy is 0.5% of estimated annual payroll, productivity value is 4–25% of payroll by sector, and downstream business value is 0.3–2.5× ecosystem investment by sector. They are not measured gifts, observed hours saved, or proof that specific businesses were caused by a product; philanthropy is not personal giving. Portraits link to Wikimedia Commons file pages with creator and license details.";
 
 type LeaderInput = {
   id: string;
@@ -71,6 +71,68 @@ type FxSnapshot = {
   date: string;
   fetchedAt: number;
   rates: Map<string, number>;
+};
+
+const SCORE_WEIGHTS = {
+  marketValue: 0.25,
+  downstreamBusiness: 0.2,
+  productivity: 0.15,
+  payroll: 0.1,
+  taxes: 0.1,
+  philanthropy: 0.1,
+  ecosystem: 0.1,
+};
+
+const PRODUCTIVITY_RATE_BY_SECTOR: Record<string, number> = {
+  "Enterprise technology": 0.25,
+  "Internet & AI": 0.25,
+  "Semiconductors": 0.18,
+  "Commerce & logistics": 0.18,
+  "Consumer technology": 0.15,
+  "Industrial technology": 0.15,
+  "Media & technology": 0.15,
+  "Finance & payments": 0.12,
+  "Healthcare & life sciences": 0.1,
+  "Finance & banking": 0.1,
+  "Finance & investment": 0.1,
+  "Mobility & delivery": 0.1,
+  "Automotive & energy": 0.08,
+  "Media & entertainment": 0.08,
+  "Media & communications": 0.08,
+  "Transport & logistics": 0.07,
+  "Travel & hospitality": 0.06,
+  "Retail & commerce": 0.06,
+  "Consumer goods": 0.05,
+  "Energy": 0.05,
+  "Energy & infrastructure": 0.08,
+  "Materials & mining": 0.04,
+  "Food & hospitality": 0.04,
+};
+
+const DOWNSTREAM_VALUE_MULTIPLIER_BY_SECTOR: Record<string, number> = {
+  "Commerce & logistics": 2.5,
+  "Enterprise technology": 2,
+  "Internet & AI": 1.5,
+  "Semiconductors": 1.2,
+  "Mobility & delivery": 1.2,
+  "Consumer technology": 1,
+  "Finance & payments": 1,
+  "Healthcare & life sciences": 1,
+  "Media & communications": 1,
+  "Media & technology": 1.2,
+  "Finance & banking": 0.8,
+  "Finance & investment": 0.8,
+  "Retail & commerce": 0.8,
+  "Media & entertainment": 0.8,
+  "Transport & logistics": 0.8,
+  "Industrial technology": 0.7,
+  "Automotive & energy": 0.6,
+  "Energy & infrastructure": 0.6,
+  "Energy": 0.5,
+  "Travel & hospitality": 0.5,
+  "Materials & mining": 0.4,
+  "Consumer goods": 0.4,
+  "Food & hospitality": 0.3,
 };
 
 const leaders: LeaderInput[] = [
@@ -382,6 +444,20 @@ function scoreComponent(value: number, maximum: number): number {
   return (Math.log1p(Math.max(0, value)) / Math.log1p(maximum)) * 100;
 }
 
+function estimateAdditionalImpact(leader: LeaderInput) {
+  const productivityRate = PRODUCTIVITY_RATE_BY_SECTOR[leader.sector] ?? 0.08;
+  const downstreamMultiplier =
+    DOWNSTREAM_VALUE_MULTIPLIER_BY_SECTOR[leader.sector] ?? 0.8;
+
+  return {
+    annualPhilanthropyUsdBn: leader.annualPayrollUsdBn * 0.005,
+    annualProductivityValueUsdBn:
+      leader.annualPayrollUsdBn * productivityRate,
+    downstreamBusinessValueUsdBn:
+      leader.ecosystemInvestmentUsdBn * downstreamMultiplier,
+  };
+}
+
 async function buildLeaderboard() {
   const snapshot = await getQuoteSnapshot();
   let portraits = new Map<
@@ -408,7 +484,8 @@ async function buildLeaderboard() {
       marketCapUsdBn - leader.baselineMarketCapUsdBn,
     );
     const portrait = portraits.get(leader.name);
-    return [{ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait }];
+    const modeledImpact = estimateAdditionalImpact(leader);
+    return [{ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait, modeledImpact }];
   });
   const maxMarketValue = Math.max(...available.map((row) => row.marketValueCreatedUsdBn));
   const maxPayroll = Math.max(...available.map((row) => row.leader.annualPayrollUsdBn));
@@ -416,9 +493,18 @@ async function buildLeaderboard() {
   const maxEcosystem = Math.max(
     ...available.map((row) => row.leader.ecosystemInvestmentUsdBn),
   );
+  const maxPhilanthropy = Math.max(
+    ...available.map((row) => row.modeledImpact.annualPhilanthropyUsdBn),
+  );
+  const maxProductivity = Math.max(
+    ...available.map((row) => row.modeledImpact.annualProductivityValueUsdBn),
+  );
+  const maxDownstreamBusinessValue = Math.max(
+    ...available.map((row) => row.modeledImpact.downstreamBusinessValueUsdBn),
+  );
 
   const ranked = available
-    .map(({ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait }) => ({
+    .map(({ leader, quote, marketCapUsdBn, marketValueCreatedUsdBn, portrait, modeledImpact }) => ({
       id: leader.id,
       name: leader.name,
       role: leader.role,
@@ -427,18 +513,26 @@ async function buildLeaderboard() {
       sector: leader.sector,
       country: leader.country,
       impactScore:
-        0.35 * scoreComponent(marketValueCreatedUsdBn, maxMarketValue) +
-        0.25 * scoreComponent(leader.annualPayrollUsdBn, maxPayroll) +
-        0.2 * scoreComponent(leader.annualTaxesUsdBn, maxTaxes) +
-        0.2 * scoreComponent(leader.ecosystemInvestmentUsdBn, maxEcosystem),
+        SCORE_WEIGHTS.marketValue * scoreComponent(marketValueCreatedUsdBn, maxMarketValue) +
+        SCORE_WEIGHTS.downstreamBusiness *
+          scoreComponent(modeledImpact.downstreamBusinessValueUsdBn, maxDownstreamBusinessValue) +
+        SCORE_WEIGHTS.productivity *
+          scoreComponent(modeledImpact.annualProductivityValueUsdBn, maxProductivity) +
+        SCORE_WEIGHTS.payroll * scoreComponent(leader.annualPayrollUsdBn, maxPayroll) +
+        SCORE_WEIGHTS.taxes * scoreComponent(leader.annualTaxesUsdBn, maxTaxes) +
+        SCORE_WEIGHTS.philanthropy *
+          scoreComponent(modeledImpact.annualPhilanthropyUsdBn, maxPhilanthropy) +
+        SCORE_WEIGHTS.ecosystem *
+          scoreComponent(leader.ecosystemInvestmentUsdBn, maxEcosystem),
       marketValueCreatedUsdBn,
       annualPayrollUsdBn: leader.annualPayrollUsdBn,
       annualTaxesUsdBn: leader.annualTaxesUsdBn,
       companyEmployees: leader.companyEmployees,
       ecosystemInvestmentUsdBn: leader.ecosystemInvestmentUsdBn,
+      ...modeledImpact,
       marketCapUsdBn,
       dailyChangePct: quote.dailyChangePct,
-      evidenceLabel: "Illustrative estimate · verify source data",
+      evidenceLabel: "Live quote + modeled estimates · not audited",
       sourceUrl: leader.sourceUrl,
       portraitUrl: portrait?.portraitUrl ?? null,
       portraitSourceUrl: portrait?.portraitSourceUrl ?? null,
@@ -487,6 +581,12 @@ router.get("/impact/leaderboard", async (req, res): Promise<void> => {
       rows.sort((a, b) => b.companyEmployees - a.companyEmployees);
     } else if (query.data.sort === "taxes") {
       rows.sort((a, b) => b.annualTaxesUsdBn - a.annualTaxesUsdBn);
+    } else if (query.data.sort === "philanthropy") {
+      rows.sort((a, b) => b.annualPhilanthropyUsdBn - a.annualPhilanthropyUsdBn);
+    } else if (query.data.sort === "productivity") {
+      rows.sort((a, b) => b.annualProductivityValueUsdBn - a.annualProductivityValueUsdBn);
+    } else if (query.data.sort === "downstream-business") {
+      rows.sort((a, b) => b.downstreamBusinessValueUsdBn - a.downstreamBusinessValueUsdBn);
     }
     const filtered = rows.filter((leader) => {
       const matchesSearch =
@@ -529,6 +629,18 @@ router.get("/impact/summary", async (req, res): Promise<void> => {
         ),
         annualTaxesUsdBn: data.ranked.reduce(
           (sum, leader) => sum + leader.annualTaxesUsdBn,
+          0,
+        ),
+        annualPhilanthropyUsdBn: data.ranked.reduce(
+          (sum, leader) => sum + leader.annualPhilanthropyUsdBn,
+          0,
+        ),
+        annualProductivityValueUsdBn: data.ranked.reduce(
+          (sum, leader) => sum + leader.annualProductivityValueUsdBn,
+          0,
+        ),
+        downstreamBusinessValueUsdBn: data.ranked.reduce(
+          (sum, leader) => sum + leader.downstreamBusinessValueUsdBn,
           0,
         ),
         companyEmployees: data.ranked.reduce(

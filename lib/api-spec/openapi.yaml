@@ -47,7 +47,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [score, market-value, workforce, taxes]
+            enum: [score, market-value, workforce, taxes, philanthropy, productivity, downstream-business]
             default: score
       responses:
         "200":
@@ -94,6 +94,9 @@ components:
         - annualTaxesUsdBn
         - companyEmployees
         - ecosystemInvestmentUsdBn
+        - annualPhilanthropyUsdBn
+        - annualProductivityValueUsdBn
+        - downstreamBusinessValueUsdBn
         - marketCapUsdBn
         - dailyChangePct
         - evidenceLabel
@@ -116,6 +119,9 @@ components:
         annualTaxesUsdBn: { type: number }
         companyEmployees: { type: integer }
         ecosystemInvestmentUsdBn: { type: number }
+        annualPhilanthropyUsdBn: { type: number }
+        annualProductivityValueUsdBn: { type: number }
+        downstreamBusinessValueUsdBn: { type: number }
         marketCapUsdBn: { type: number }
         dailyChangePct: { type: number }
         evidenceLabel: { type: string }
@@ -149,6 +155,9 @@ components:
         - totalMarketValueCreatedUsdBn
         - annualPayrollUsdBn
         - annualTaxesUsdBn
+        - annualPhilanthropyUsdBn
+        - annualProductivityValueUsdBn
+        - downstreamBusinessValueUsdBn
         - companyEmployees
         - updatedAt
         - marketStatus
@@ -158,6 +167,9 @@ components:
         totalMarketValueCreatedUsdBn: { type: number }
         annualPayrollUsdBn: { type: number }
         annualTaxesUsdBn: { type: number }
+        annualPhilanthropyUsdBn: { type: number }
+        annualProductivityValueUsdBn: { type: number }
+        downstreamBusinessValueUsdBn: { type: number }
         companyEmployees: { type: integer }
         updatedAt:
           type: string

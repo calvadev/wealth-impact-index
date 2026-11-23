@@ -13,7 +13,7 @@ const queryClient = new QueryClient();
 function Home() {
   const [search, setSearch] = useState('');
   const [sector, setSector] = useState('');
-  const [sort, setSort] = useState<'score' | 'market-value' | 'workforce' | 'taxes'>('score');
+  const [sort, setSort] = useState<'score' | 'market-value' | 'workforce' | 'taxes' | 'philanthropy' | 'productivity' | 'downstream-business'>('score');
   const [selectedLeader, setSelectedLeader] = useState<ImpactLeader | null>(null);
   const leaderboardQuery = useGetImpactLeaderboard({
     search: search.trim() || undefined,
@@ -67,7 +67,7 @@ function Home() {
               Value made.<br /><span className="text-primary">Value shared.</span>
             </h1>
             <p className="mt-6 max-w-[620px] text-[15px] leading-7 text-muted-foreground sm:text-[17px]">
-              A public-interest ranking of people behind measurable economic value — and the company employees, payroll, taxes, and investment that follow.
+              A public-interest ranking of people behind economic value — including wages, taxes, philanthropy, productivity gains, and the businesses their products help enable.
             </p>
           </div>
           <aside className="rise rise-delay-1 border-l-2 border-accent pl-5 md:mb-1">
@@ -82,6 +82,11 @@ function Home() {
           <Metric label="Annual payroll" value={summary ? money(summary.annualPayrollUsdBn) : '—'} note="Illustrative company estimates" loading={summaryQuery.isLoading} />
           <Metric label="Annual taxes" value={summary ? money(summary.annualTaxesUsdBn) : '—'} note="Illustrative company estimates" loading={summaryQuery.isLoading} />
           <Metric label="Company employees" value={summary ? compact(summary.companyEmployees) : '—'} note="Reported company headcount" loading={summaryQuery.isLoading} last />
+        </section>
+        <section aria-label="Additional modeled impact totals" className="grid grid-cols-2 border-b border-foreground/15 sm:grid-cols-3">
+          <Metric label="Philanthropy / yr" value={summary ? money(summary.annualPhilanthropyUsdBn) : '—'} note="0.5% of payroll proxy" loading={summaryQuery.isLoading} />
+          <Metric label="Productivity value / yr" value={summary ? money(summary.annualProductivityValueUsdBn) : '—'} note="Sector-based customer value proxy" loading={summaryQuery.isLoading} />
+          <Metric label="New business value" value={summary ? money(summary.downstreamBusinessValueUsdBn) : '—'} note="0.3–2.5× ecosystem proxy" loading={summaryQuery.isLoading} last />
         </section>
         {summaryQuery.isError && (
           <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground" role="status">
@@ -121,7 +126,7 @@ function Home() {
               <label className="relative">
                 <span className="sr-only">Sort ranking</span>
                 <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} data-testid="select-sort" className="h-10 min-w-[165px] appearance-none border border-border bg-card pl-3 pr-9 text-[12px] font-medium outline-none focus:border-primary">
-                  <option value="score">Sort: Impact score</option><option value="market-value">Sort: Value created</option><option value="workforce">Sort: Workforce</option><option value="taxes">Sort: Annual taxes</option>
+                  <option value="score">Sort: Impact score</option><option value="market-value">Sort: Value created</option><option value="workforce">Sort: Workforce</option><option value="taxes">Sort: Annual taxes</option><option value="philanthropy">Sort: Philanthropy</option><option value="productivity">Sort: Productivity value</option><option value="downstream-business">Sort: New business value</option>
                 </select>
                 <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               </label>
@@ -187,13 +192,14 @@ function Home() {
         </section>
 
         <section id="methodology" className="mt-16 scroll-mt-8 border-t border-foreground/15 pt-8 md:mt-20 md:pt-11">
-          <div className="grid gap-8 md:grid-cols-[.8fr_1.2fr] md:gap-16">
+            <div className="grid gap-8 md:grid-cols-[.8fr_1.2fr] md:gap-16">
             <div><div className="font-data text-[10px] uppercase tracking-[.16em] text-accent">How to read it / 02</div><h2 className="font-display mt-3 text-[38px] leading-[1.02] tracking-[-.04em] sm:text-[48px]">A score with its workings in view.</h2></div>
-            <div className="grid gap-7 sm:grid-cols-2">
+              <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
               <MethodItem number="01" title="Value creation" body="Market value created is current market capitalization minus an illustrative company-specific baseline. Baseline periods vary, so this is a comparison proxy, not audited economic output or personal wealth." />
-              <MethodItem number="02" title="Economic footprint" body="Illustrative annual payroll, taxes, company employees, and ecosystem investment add context to the headline impact score." />
-              <MethodItem number="03" title="Evidence first" body="Each leader includes an evidence label and a source reference. Open a profile to review the figures and the available citation." />
-              <MethodItem number="04" title="A composite index" body="The 0–100 score is log-scaled within this cohort: 35% market value created, 25% annual payroll, 20% annual taxes, and 20% ecosystem investment. Company employees are shown separately." />
+                <MethodItem number="02" title="Economic footprint" body="Annual payroll, taxes, and ecosystem investment remain illustrative estimates. Company employees are shown separately." />
+                <MethodItem number="03" title="Enabled value" body="The model adds a philanthropy proxy, annual customer productivity value, and downstream business value enabled by products and services. These are sector-based estimates, not measured donations, hours saved, or verified company creation." />
+                <MethodItem number="04" title="A composite index" body="The cohort-relative score uses log-scaled components: 25% market value, 20% downstream business value, 15% productivity value, and 10% each for payroll, taxes, philanthropy, and ecosystem investment." />
+                <MethodItem number="05" title="Evidence and attribution" body="Open a profile for its company source and portrait credit. Company outcomes are attributed for comparison only; they do not prove individual causation or ownership." />
             </div>
           </div>
           {summary?.dataNote && <div className="mt-9 border-l-2 border-accent bg-secondary/55 px-5 py-4 text-[12px] leading-6 text-muted-foreground" data-testid="text-methodology-note"><span className="font-semibold text-foreground">Coverage &amp; limitations</span><br />{summary.dataNote}</div>}
@@ -228,6 +234,9 @@ function Home() {
               <DetailMetric label="Annual taxes" value={money(selectedLeader.annualTaxesUsdBn)} />
               <DetailMetric label="Company employees" value={compact(selectedLeader.companyEmployees)} />
               <DetailMetric label="Ecosystem investment" value={money(selectedLeader.ecosystemInvestmentUsdBn)} />
+              <DetailMetric label="Philanthropy / yr · modeled" value={money(selectedLeader.annualPhilanthropyUsdBn)} />
+              <DetailMetric label="Productivity value / yr · modeled" value={money(selectedLeader.annualProductivityValueUsdBn)} />
+              <DetailMetric label="New business value · modeled" value={money(selectedLeader.downstreamBusinessValueUsdBn)} />
             </div>
             <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 text-[11px] text-muted-foreground"><span><span className="font-semibold text-foreground">Sector</span> · {selectedLeader.sector}</span><span><span className="font-semibold text-foreground">Country</span> · {selectedLeader.country}</span></div>
             <div className="mt-6 flex flex-col gap-3 border-l-2 border-primary bg-secondary/55 p-4 sm:flex-row sm:items-center sm:justify-between">

@@ -11,6 +11,9 @@ export interface ImpactSummary {
   totalMarketValueCreatedUsdBn: number;
   annualPayrollUsdBn: number;
   annualTaxesUsdBn: number;
+  annualPhilanthropyUsdBn: number;
+  annualProductivityValueUsdBn: number;
+  downstreamBusinessValueUsdBn: number;
   companyEmployees: number;
   updatedAt: Date;
   marketStatus: string;

@@ -25,7 +25,7 @@ export const getImpactLeaderboardQuerySortDefault = `score`;
 export const GetImpactLeaderboardQueryParams = zod.object({
   "search": zod.coerce.string().optional(),
   "sector": zod.coerce.string().optional(),
-  "sort": zod.enum(['score', 'market-value', 'workforce', 'taxes']).default(getImpactLeaderboardQuerySortDefault)
+  "sort": zod.enum(['score', 'market-value', 'workforce', 'taxes', 'philanthropy', 'productivity', 'downstream-business']).default(getImpactLeaderboardQuerySortDefault)
 })
 
 export const GetImpactLeaderboardResponse = zod.object({
@@ -44,6 +44,9 @@ export const GetImpactLeaderboardResponse = zod.object({
   "annualTaxesUsdBn": zod.number(),
   "companyEmployees": zod.int(),
   "ecosystemInvestmentUsdBn": zod.number(),
+  "annualPhilanthropyUsdBn": zod.number(),
+  "annualProductivityValueUsdBn": zod.number(),
+  "downstreamBusinessValueUsdBn": zod.number(),
   "marketCapUsdBn": zod.number(),
   "dailyChangePct": zod.number(),
   "evidenceLabel": zod.string(),
@@ -67,6 +70,9 @@ export const GetImpactSummaryResponse = zod.object({
   "totalMarketValueCreatedUsdBn": zod.number(),
   "annualPayrollUsdBn": zod.number(),
   "annualTaxesUsdBn": zod.number(),
+  "annualPhilanthropyUsdBn": zod.number(),
+  "annualProductivityValueUsdBn": zod.number(),
+  "downstreamBusinessValueUsdBn": zod.number(),
   "companyEmployees": zod.int(),
   "updatedAt": zod.coerce.date(),
   "marketStatus": zod.string(),

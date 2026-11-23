@@ -21,6 +21,9 @@ export interface ImpactLeader {
   annualTaxesUsdBn: number;
   companyEmployees: number;
   ecosystemInvestmentUsdBn: number;
+  annualPhilanthropyUsdBn: number;
+  annualProductivityValueUsdBn: number;
+  downstreamBusinessValueUsdBn: number;
   marketCapUsdBn: number;
   dailyChangePct: number;
   evidenceLabel: string;

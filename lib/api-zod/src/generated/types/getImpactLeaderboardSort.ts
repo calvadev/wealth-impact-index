@@ -14,4 +14,7 @@ export const GetImpactLeaderboardSort = {
   'market-value': 'market-value',
   workforce: 'workforce',
   taxes: 'taxes',
+  philanthropy: 'philanthropy',
+  productivity: 'productivity',
+  'downstream-business': 'downstream-business',
 } as const;

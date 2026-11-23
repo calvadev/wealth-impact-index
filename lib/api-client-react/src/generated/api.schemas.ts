@@ -24,6 +24,9 @@ export interface ImpactLeader {
   annualTaxesUsdBn: number;
   companyEmployees: number;
   ecosystemInvestmentUsdBn: number;
+  annualPhilanthropyUsdBn: number;
+  annualProductivityValueUsdBn: number;
+  downstreamBusinessValueUsdBn: number;
   marketCapUsdBn: number;
   dailyChangePct: number;
   evidenceLabel: string;
@@ -49,6 +52,9 @@ export interface ImpactSummary {
   totalMarketValueCreatedUsdBn: number;
   annualPayrollUsdBn: number;
   annualTaxesUsdBn: number;
+  annualPhilanthropyUsdBn: number;
+  annualProductivityValueUsdBn: number;
+  downstreamBusinessValueUsdBn: number;
   companyEmployees: number;
   updatedAt: string;
   marketStatus: string;
@@ -69,5 +75,8 @@ export const GetImpactLeaderboardSort = {
   'market-value': 'market-value',
   workforce: 'workforce',
   taxes: 'taxes',
+  philanthropy: 'philanthropy',
+  productivity: 'productivity',
+  'downstream-business': 'downstream-business',
 } as const;
 
