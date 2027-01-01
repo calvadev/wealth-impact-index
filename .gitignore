@@ -53,3 +53,32 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Local environments, generated files, and private data
+node_modules/
+.cache/
+.local/
+.upm/
+.pythonlibs/
+dist/
+build/
+.env*
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.dump
+minio/
+minio-data/
+.data/
+.pgdata/
+pgdata/
+postgres-data/
+mysql-data/
+__pycache__/
+.venv/
+venv/
+.DS_Store
